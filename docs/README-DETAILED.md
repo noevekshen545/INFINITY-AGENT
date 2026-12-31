@@ -2265,6 +2265,24 @@ hint}`. Если задача выполнена (обычный вопрос/б
 ### Индекс кодовой базы и git-истории
 Инструменты `codebase_search` и `codebase_map` (файлы, символы JS/TS/Python/Go/Rust/Java/C#/C++/PHP/Ruby/Shell, сообщения и хеши git-коммитов, компактная repo-map). API: `POST /api/code-index/build`, `GET /api/code-index/status|search?q=|map`.
 
+### RPC-скрипты (zero-context-cost turns)
+Инструмент `run_rpc_script` (`src/builtin/rpc-script.js`, `src/rpc-bridge.js`, `tools/rpc/ferst_rpc.py`) позволяет заменить длинную цепочку tool-calls одним вызовом: агент передаёт Python-код (`code`) или путь к `.py`-файлу в рабочей папке (`script`), а скрипт вызывает любые инструменты через локальный RPC:
+
+```python
+from ferst_rpc import call, call_tool, try_call, list_tools
+
+text = call("read_file", {"path": "README.md"})       # результат строкой; ошибка/отказ → ToolError
+ok = try_call("calc", {"expression": "2+2"})           # {"ok": True, "result": "2+2 = 4", ...}
+call("write_file", {"path": "out/summary.txt", "content": text[:200]})
+print("готово", len(text), ok["ok"])
+```
+
+- На время выполнения поднимается локальный HTTP-мост только на `127.0.0.1` со случайным портом и одноразовым 256-битным токеном (передаётся скрипту через `FERST_RPC_URL` и `FERST_RPC_TOKEN`; Python-клиент сам читает их из окружения, прокси обходится).
+- Вложенные вызовы (`POST /rpc`, `GET /tools`) идут через тот же `ToolRegistry.execute`: политика разрешений `ask`/`auto`/`readonly`, подтверждения пользователя (карточка «Агент просит разрешение» появляется и для вложенных опасных действий), хуки, снапшоты, журнал аудита и учёт использования. Поэтому `run_rpc_script` добавлен в рискованные инструменты.
+- **Zero-context-cost**: вызовы инструментов внутри скрипта не добавляются в `messages` диалога и не создают новых шагов модели; в контекст возвращается только `exit_code`, `stdout`/`stderr` скрипта и компактная строка `RPC: N вызовов — read_file, calc, …`. Промежуточные результаты (например, содержимое прочитанных файлов) в контекст не попадают, если скрипт сам их не напечатал.
+- Параметры: `code` или `script` (взаимоисключающие), `args` (аргументы `sys.argv`), `cwd` (внутри рабочей папки), `timeout` (по умолчанию 120000 мс, максимум 600000), `max_calls` (по умолчанию 100, максимум 500). Вложенный `run_rpc_script` запрещён; при остановке/таймауте процесс Python завершается вместе с деревом процессов; временный файл inline-кода удаляется после запуска.
+- Обычные tool-calls никуда не исчезают: для одиночного действия агент по-прежнему вызывает инструмент напрямую; RPC-скрипт выгоден для циклов, обхода файлов, пакетных операций, парсинга и многократных вызовов. Тесты: `test/unit.test.js` (и `Linux/test/unit.test.js`) — реальные Python-сценарии, права/подтверждения, лимиты, аудит и проверка, что промежуточный результат не попадает в ответ.
+
 ### Трассировка, replay и eval
 Каждый ход пишет трассу событий в `data/traces/`: `GET /api/traces`, `GET/DELETE /api/traces/:id`, `POST /api/traces/:id/replay` (повтор хода в новой или указанной сессии; `{eventsOnly:true}` — только события). Eval-харнесс: задачи с проверками `expect_contains`/`forbid_contains`/`expect_regex` (`GET/POST /api/evals`, `POST /api/evals/tasks`, `POST /api/evals/run`), история последних 20 прогонов в `data/evals/results.json`.
 
@@ -2285,5 +2303,6 @@ Windows-сборка подписывается при наличии серти
 - **Shell sandbox** — `settings.shellSandbox` uses bwrap (Linux), sandbox-exec (macOS) or Docker (`--network none`, CPU/RAM/PID limits, no-new-privileges); explicit local fallback warning when unavailable.
 - **Codebase index and git history** — `codebase_search`, `codebase_map`; `/api/code-index/{status,build,search,map}`.
 - **Tracing, replay, evals** — per-turn traces in `data/traces`, `/api/traces`, replay; eval harness with contains/forbid/regex checks and run history in `data/evals`.
+- **RPC scripts** — `run_rpc_script` runs Python code/`.py` files that call any tool via `from ferst_rpc import call, try_call, list_tools`; inner calls are authorized, confirmed, audited and hooked like normal tool-calls but stay out of the chat context (zero-context-cost turns).
 - **Hooks and event triggers** — local commands on agent events (`pre_tool`, `post_tool`, turn/session/tool/command/test/build/file/git events) and triggers for webhook, file changes, git commits and command/test/build results, with prompt/command/webhook actions.
 - **Signing and auto-update** — Windows signing via `CSC_LINK`/`CSC_KEY_PASSWORD` or `FERST_WIN_CERT_FILE`/`FERST_WIN_CERT_PASSWORD` (skipped without a cert); JSON update manifest via `FERST_UPDATE_URL` or `update-config.json`, SHA-256 verified download and installer launch in Electron.

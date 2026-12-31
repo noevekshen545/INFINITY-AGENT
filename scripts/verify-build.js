@@ -121,19 +121,20 @@ function httpJson(port, urlPath, token) {
     'src/builtin/context.js', 'src/builtin/processes.js', 'src/builtin/shell.js',
     'src/voice.js', 'src/voice-install.js', 'src/worktasks.js', 'src/subagents.js', 'src/session-persistence.js',
     'src/secret-store.js', 'src/memory-enhancements.js', 'src/model-router.js', 'src/subagent-roles.js', 'src/worktrees.js', 'src/checkpoints.js', 'src/shell-sandbox.js',
-    'src/code-index.js', 'src/builtin/codeindex.js', 'src/hooks.js', 'src/triggers.js', 'src/traces.js', 'src/eval-runner.js', 'src/miniapp-sdk.js', 'electron/updater.js',
+    'src/code-index.js', 'src/builtin/codeindex.js', 'src/rpc-bridge.js', 'src/builtin/rpc-script.js', 'src/hooks.js', 'src/triggers.js', 'src/traces.js', 'src/eval-runner.js', 'src/miniapp-sdk.js', 'electron/updater.js',
     'electron/icon.ico', 'electron/icon.png',
     'public/app.js', 'public/index.html', 'public/voice-core.js', 'public/welcome.html', 'public/welcome.js', 'public/welcome.css',
     'scripts/mcp-server.js', 'scripts/acp-server.js', 'scripts/rl-run.js',
     'tools/sandbox/modal_exec.py',
+    'tools/rpc/ferst_rpc.py',
     'tools/voice/ferst_voice_env.py', 'tools/voice/pip_runner.py', 'tools/voice/download_whisper.py',
     'tools/voice/faster_whisper_stt.py', 'tools/voice/silero_tts.py',
   ];
   // Windows-сборка: всё совпадает с корнем
-  compareTree('Windows', ROOT, winApp, ['src', 'public', 'scripts', 'tools/sandbox', 'tools/voice'], ['server.js']);
+  compareTree('Windows', ROOT, winApp, ['src', 'public', 'scripts', 'tools/sandbox', 'tools/rpc', 'tools/voice'], ['server.js']);
   hasFiles(winApp, 'Windows', commonFiles);
   // Linux-сборка: совпадает с Linux/ (Linux-специфичные clipboard/fileops/notify/pc/shell/sysinfo)
-  compareTree('Linux', path.join(ROOT, 'Linux'), linApp, ['src', 'public', 'scripts', 'tools/sandbox', 'tools/voice'], ['server.js']);
+  compareTree('Linux', path.join(ROOT, 'Linux'), linApp, ['src', 'public', 'scripts', 'tools/sandbox', 'tools/rpc', 'tools/voice'], ['server.js']);
   hasFiles(linApp, 'Linux', commonFiles);
 
   // Встроенные runtime
@@ -181,6 +182,8 @@ function httpJson(port, urlPath, token) {
       app.includes('function miniappUrlWithProfile') && html.includes('ferst.ask(') &&
       read('electron/main.js').includes('ferst:updaterCheck') && read('electron/updater.js').includes('verifySha256') &&
       read('src/builtin/shell.js').includes('runSandboxed') && read('src/models.js').includes('secretStore') &&
+      read('src/builtin/rpc-script.js').includes("name: 'run_rpc_script'") && read('src/rpc-bridge.js').includes('startRpcBridge') &&
+      read('tools/rpc/ferst_rpc.py').includes('def try_call') && read('tools/rpc/ferst_rpc.py').includes('class ToolError') &&
       html.includes('btnCodeDiagnostics') && html.includes('setLspServers') && html.includes('setPriceCached') &&
       agent.includes('compressWorkingMessages') && agent.includes('expandCompressed') && tok.includes('cachedInputPer1M'));
   };

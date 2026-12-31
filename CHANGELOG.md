@@ -6,6 +6,7 @@
 
 ### Добавлено
 
+- **RPC-скрипты (`run_rpc_script`)**: Python-скрипт вызывает инструменты агента через локальный RPC (`from ferst_rpc import call, try_call, list_tools`), а промежуточные вызовы и результаты не попадают в контекст диалога — модель получает только `exit_code`/`stdout`/`stderr` и краткую сводку вызовов (zero-context-cost turns). Работают политика разрешений, подтверждения пользователя, хуки, снапшоты и аудит; вложенный `run_rpc_script` запрещён, есть лимит `max_calls` и таймаут; обычные tool-calls сохранены.
 - **MiniApp SDK и `/miniapp-api/*`**: `window.ferst.ask`, `ferst.agent.ask`, `ferst.agent.askStream` (JSON/SSE) и `ferst.agent.sendToChat`; токен HMAC привязан к slug мини-приложения и профилю, CORS настроен для sandbox-iframe и Electron webview.
 - **Память нового поколения**: SQLite FTS5 + BM25, структурированные факты с версиями (`superseded` / `retracted`), дерево саммари `turn → session → topic`, HRR/VSA-ассоциации, авторефлексия, проектная память `agent.md`, панель памяти и интерактивный граф знаний; экспериментальное улучшение ранжирования и консолидации — за переключателем `memoryExperimental`.
 - **Агентные возможности**: именованные роли суб-агентов (`.ferst/agents/*.md`, встроенные `reviewer`, `researcher`, `tester`, `coder`), git worktree-изоляция, единые контрольные точки «файлы + сообщения», fallback-цепочки моделей и дневные бюджеты, песочница shell-команд (Docker / `bwrap`), индекс кодовой базы и git-истории, трассировка/replay/eval, хуки и событийные триггеры, подпись сборок и автообновление.

@@ -17,6 +17,7 @@ const RISKY_TOOLS = {
   run_command: 'выполнение команды в терминале',
   run_background: 'запуск фонового процесса',
   run_ps1: 'выполнение PowerShell-скрипта (.ps1)',
+  run_rpc_script: 'выполнение Python RPC-скрипта (может вызывать инструменты агента)',
   pc_mouse: 'управление мышью',
   pc_keyboard: 'ввод с клавиатуры',
   pc_launch: 'запуск программы или открытие файла/URL',
@@ -70,6 +71,7 @@ function previewArgs(tool, args) {
     run_command: ['command', 'cwd'],
     run_background: ['command', 'cwd'],
     run_ps1: ['script', 'args', 'params', 'cwd'],
+    run_rpc_script: ['script', 'cwd', 'code'],
     pc_launch: ['target', 'args'],
     pc_window: ['window', 'action'],
     pc_mouse: ['action', 'x', 'y', 'button'],
@@ -122,6 +124,7 @@ function matchTextFor(tool, args) {
     return [args.script || '', a, p].filter(Boolean).join(' ').trim();
   }
   if (tool === 'install_plugin') return String(args.url || args.path || '');
+  if (tool === 'run_rpc_script') return [args.script || '', args.code || ''].join(' ').trim();
   if (tool === 'create_tool' || tool === 'create_plugin') return `${args.name || args.slug || ''} ${args.description || ''}`.trim();
   if (tool === 'cron_add' && typeof args.prompt === 'string') return args.prompt;
   return '';

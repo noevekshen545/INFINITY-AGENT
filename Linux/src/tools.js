@@ -129,7 +129,7 @@ class ToolRegistry {
 
   async init() {
     this.pythonInfo = await detectPython();
-    for (const file of ['files.js', 'fileops.js', 'readdoc.js', 'shell.js', 'web.js', 'netcheck.js', 'media.js', 'memory-tools.js', 'project.js', 'ask.js', 'utils.js', 'evolution.js', 'agents.js', 'automation.js', 'processes.js', 'browser.js', 'library.js', 'toolmaker.js', 'miniapps.js', 'pc.js', 'plugins.js', 'git.js', 'vision.js', 'clipboard.js', 'notify.js', 'sysinfo.js', 'skills.js', 'plans.js', 'curator.js', 'notes.js', 'lsp.js', 'rl.js', 'context.js', 'codeindex.js']) {
+    for (const file of ['files.js', 'fileops.js', 'readdoc.js', 'shell.js', 'rpc-script.js', 'web.js', 'netcheck.js', 'media.js', 'memory-tools.js', 'project.js', 'ask.js', 'utils.js', 'evolution.js', 'agents.js', 'automation.js', 'processes.js', 'browser.js', 'library.js', 'toolmaker.js', 'miniapps.js', 'pc.js', 'plugins.js', 'git.js', 'vision.js', 'clipboard.js', 'notify.js', 'sysinfo.js', 'skills.js', 'plans.js', 'curator.js', 'notes.js', 'lsp.js', 'rl.js', 'context.js', 'codeindex.js']) {
       const mod = require(path.join(BUILTIN_DIR, file));
       for (const tool of mod) this._register(tool, { custom: false, lang: 'javascript' });
     }
@@ -527,6 +527,7 @@ class ToolRegistry {
       session,
       profileId: this.profileId || null,
       toolCallId: extra.toolCallId || null,
+      signal: extra.signal || null,
       loadSession: typeof this.loadSession === 'function' ? this.loadSession : null,
       saveSession: typeof this.saveSession === 'function' ? this.saveSession : null,
       askUser: typeof extra.askUser === 'function' ? extra.askUser : null,

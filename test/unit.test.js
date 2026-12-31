@@ -9411,6 +9411,135 @@ test('miniapps SDK: инъекция токена/SDK в HTML, HMAC-привяз
   assert.ok(indexHtml.includes('ferst.ask(') && indexHtml.includes('Мини-приложения могут вызывать агента'));
 });
 
+test('rpc-скрипты: Python вызывает инструменты через RPC (zero-context-cost), права, аудит и лимиты', async () => {
+  const dir = tmp('rpc');
+  const ws = path.join(dir, 'ws');
+  fs.mkdirSync(ws, { recursive: true });
+  const settings = { permissions: { mode: 'auto', rules: [] }, workspace: ws };
+  const permissions = new PermissionManager({ getSettings: () => settings });
+  const audit = new AuditLog(dir);
+  const registry = new ToolRegistry({ root: dir, memory: null, getSettings: () => settings, permissions, audit });
+  await registry.init();
+  assert.ok(registry.tools.has('run_rpc_script'), 'инструмент run_rpc_script зарегистрирован');
+  assert.ok(Object.keys(RISKY_TOOLS).includes('run_rpc_script'), 'run_rpc_script должен быть в списке рискованных');
+  if (!registry.pythonInfo) return; // без Python проверяем только регистрацию
+  const session = { id: 'sess-rpc', workspace: ws };
+  fs.writeFileSync(path.join(ws, 'secret.txt'), 'UNIQUE_INNER_CONTENT_ABC123', 'utf8');
+
+  const code = [
+    'import json',
+    'from ferst_rpc import call, call_tool, try_call, list_tools, ToolError',
+    'secret = call("read_file", {"path": "secret.txt"})',
+    'calc = call_tool("calc", {"expression": "6*7"})',
+    'call("write_file", {"path": "out/rpc.txt", "content": "from rpc: " + calc})',
+    'bad = try_call("calc", {"expression": "1/0"})',
+    'try:',
+    '    call("no_such_tool_xyz", {})',
+    'except ToolError as e:',
+    '    err = str(e)',
+    'names = [x["name"] for x in list_tools()]',
+    'print(json.dumps({"secret_len": len(secret), "calc": calc, "bad_ok": bad.get("ok"), "err_has_name": "no_such_tool_xyz" in err, "has_read": "read_file" in names, "has_self": "run_rpc_script" in names}, ensure_ascii=False))',
+  ].join('\n');
+  const out = await registry.execute('run_rpc_script', JSON.stringify({ code }), { session, toolCallId: 'rpc-1' });
+  assert.equal(out.ok, true, out.error || out.result);
+  assert.match(out.result, /exit_code: 0/);
+  assert.match(out.result, /6\*7 = 42/);
+  assert.match(out.result, /"bad_ok": false/);
+  assert.match(out.result, /"err_has_name": true/);
+  assert.match(out.result, /"has_read": true/);
+  assert.match(out.result, /"has_self": false/, 'list_tools не показывает сам run_rpc_script');
+  assert.match(out.result, /RPC: 5 вызовов/);
+  assert.ok(!out.result.includes('UNIQUE_INNER_CONTENT_ABC123'), 'промежуточный результат read_file не попадает в контекст модели');
+  assert.equal(fs.readFileSync(path.join(ws, 'out', 'rpc.txt'), 'utf8'), 'from rpc: 6*7 = 42');
+
+  // script-файл + args + cwd
+  fs.mkdirSync(path.join(ws, 'sub'), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'sub', 'probe.py'), [
+    'import os, sys',
+    'from ferst_rpc import call',
+    'print(call("calc", {"expression": sys.argv[1]}))',
+    'print("cwd=" + os.path.basename(os.getcwd()))',
+    'print("arg2=" + (sys.argv[2] if len(sys.argv) > 2 else ""))',
+  ].join('\n'), 'utf8');
+  const outScript = await registry.execute('run_rpc_script', JSON.stringify({ script: 'sub/probe.py', args: ['2+3', 'hello rpc'], cwd: 'sub' }), { session, toolCallId: 'rpc-2' });
+  assert.equal(outScript.ok, true, outScript.error || outScript.result);
+  assert.match(outScript.result, /2\+3 = 5/);
+  assert.match(outScript.result, /cwd=sub/);
+  assert.match(outScript.result, /arg2=hello rpc/);
+
+  // Защита от выхода за рабочую папку и рекурсивного run_rpc_script
+  const escape = await registry.execute('run_rpc_script', JSON.stringify({ script: '../outside.py' }), { session });
+  assert.equal(escape.ok, false);
+  assert.match(escape.error, /вне рабочей папки/);
+  const recurse = await registry.execute('run_rpc_script', JSON.stringify({ code: 'from ferst_rpc import try_call\nprint(try_call("run_rpc_script", {"code": "print(1)"}).get("denied"))' }), { session, toolCallId: 'rpc-3' });
+  assert.equal(recurse.ok, true, recurse.error || recurse.result);
+  assert.match(recurse.result, /True/);
+
+  // Лимит вложенных вызовов
+  const limitCode = 'from ferst_rpc import try_call\nfor i in range(4):\n    print(try_call("calc", {"expression": f"{i}+1"}).get("ok"))';
+  const outLimit = await registry.execute('run_rpc_script', JSON.stringify({ code: limitCode, max_calls: 2 }), { session, toolCallId: 'rpc-4' });
+  assert.equal(outLimit.ok, true, outLimit.error || outLimit.result);
+  assert.match(outLimit.result, /True\r?\nTrue\r?\nFalse\r?\nFalse/);
+
+  // Режим ask: подтверждения для внешнего и вложенного рискованного инструмента
+  settings.permissions.mode = 'ask';
+  const asked = [];
+  const confirmAllow = async (p) => { asked.push(p.tool); return { decision: 'allow' }; };
+  const risky = 'from ferst_rpc import call\nprint(call("run_command", {"command": "echo rpc-nested-ok"}))';
+  const outAsk = await registry.execute('run_rpc_script', JSON.stringify({ code: risky }), { session, confirm: confirmAllow, toolCallId: 'rpc-5' });
+  assert.equal(outAsk.ok, true, outAsk.error || outAsk.result);
+  assert.deepEqual(asked, ['run_rpc_script', 'run_command']);
+  assert.match(outAsk.result, /rpc-nested-ok/);
+  const outDeny = await registry.execute('run_rpc_script', JSON.stringify({ code: risky }), {
+    session, toolCallId: 'rpc-6',
+    confirm: async (p) => ({ decision: p.tool === 'run_rpc_script' ? 'allow' : 'deny' }),
+  });
+  assert.equal(outDeny.ok, true, outDeny.error || outDeny.result);
+  assert.match(outDeny.result, /exit_code: 1/);
+  assert.match(outDeny.result, /ОТКАЗ ПОЛЬЗОВАТЕЛЯ/);
+  const unattended = await registry.execute('run_rpc_script', JSON.stringify({ code: 'print(1)' }), { session });
+  assert.equal(unattended.ok, false);
+  assert.equal(unattended.denied, true);
+  assert.match(unattended.error, /требует подтверждения/);
+  settings.permissions.mode = 'readonly';
+  const ro = await registry.execute('run_rpc_script', JSON.stringify({ code: 'print(1)' }), { session, confirm: confirmAllow });
+  assert.equal(ro.ok, false);
+  assert.match(ro.error, /Только чтение|только чтение/);
+
+  await audit.flush();
+  const entries = await audit.tail(200);
+  assert.ok(entries.some((e) => e.tool === 'run_rpc_script' && e.ok === true));
+  assert.ok(entries.some((e) => e.tool === 'read_file' && e.ok === true), 'вложенный read_file пишется в аудит');
+  assert.ok(entries.some((e) => e.tool === 'calc' && e.ok === true), 'вложенный calc пишется в аудит');
+  assert.ok(entries.some((e) => e.tool === 'write_file' && e.ok === true), 'вложенный write_file пишется в аудит');
+  assert.ok(entries.some((e) => e.tool === 'run_command' && e.decision === 'approved' && e.ok === true), 'вложенный run_command подтверждается и пишется в аудит');
+  assert.ok(entries.some((e) => e.tool === 'run_command' && e.decision === 'denied' && e.ok === false), 'отказ вложенному run_command пишется в аудит');
+
+  // На уровне цикла агента: один внешний tool-call, вложенные вызовы не создают шагов модели и не попадают в messages
+  settings.permissions.mode = 'auto';
+  const engineCalls = [];
+  const responses = [
+    {
+      content: '', reasoning: '', usage: makeUsage(10, 3), finish_reason: 'tool_calls', timing: {},
+      tool_calls: [{
+        id: 'rpc_agent_1', type: 'function',
+        function: { name: 'run_rpc_script', arguments: JSON.stringify({ code: 'from ferst_rpc import call\nsecret = call("read_file", {"path": "secret.txt"})\nprint("done", len(secret))' }) },
+      }],
+    },
+    { content: 'Готово: RPC-скрипт выполнен.', reasoning: '', tool_calls: [], usage: makeUsage(12, 4), finish_reason: 'stop', timing: {} },
+  ];
+  const engine = { model: 'mock-model', contextLength: 100000, async chat(opts) { engineCalls.push(opts); return responses.shift(); } };
+  const agent = new Agent({ engine, registry, memory: null });
+  const rpcSession = { id: 'sess-rpc-agent', title: 'rpc', messages: [], workspace: ws };
+  const final = await agent.run({ session: rpcSession, userMessage: 'запусти rpc', onEvent: () => {} });
+  assert.equal(final, 'Готово: RPC-скрипт выполнен.');
+  assert.equal(engineCalls.length, 2, 'модель вызывается один раз до скрипта и один раз после — без шага на каждый вложенный tool-call');
+  const toolMsgs = engineCalls[1].messages.filter((m) => m.role === 'tool');
+  assert.equal(toolMsgs.length, 1, 'в контексте только один внешний tool-результат');
+  assert.ok(toolMsgs[0].content.includes('done'));
+  assert.ok(!toolMsgs[0].content.includes('UNIQUE_INNER_CONTENT_ABC123'), 'содержимое вложенного read_file не попало в контекст');
+});
+
 test('ребрендинг: INFINITY-AGENT, логотип-бесконечность, совместимость данных FerstAgent', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'infinity-agent');
