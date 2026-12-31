@@ -18,7 +18,7 @@ It works with **any OpenAI-compatible API** — a local engine (LM Studio, Ollam
 |---|---|
 | **Chat dialog**<br>![Chat dialog](docs/images/02-chat-dialog.png) | **Models & profiles**<br>![Settings → Model](docs/images/03-settings-models.png) |
 | **Agent capabilities**<br>![Settings → Capabilities](docs/images/04-settings-capabilities.png) | **Mini-apps**<br>![Mini-apps](docs/images/05-miniapps.png) |
-| **Agent memory**<br>![Memory panel](docs/images/06-memory.png) | **First-run setup**<br>![Welcome screen](docs/images/07-welcome.png) |
+| **Agent memory**<br>![Memory panel](docs/images/06-memory.png) | **First-run setup**<br>![Welcome screen](docs/images/07-welcome-light.png) |
 
 ## Highlights
 
