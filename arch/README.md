@@ -110,8 +110,8 @@ bsdtar -tf infinity-agent-1.9.0-1-x86_64.pkg.tar.zst | head
 
 ## Проверенные артефакты в этой папке
 
-- `infinity-agent-1.9.0-1-x86_64.pkg.tar.zst` — 367 725 939 байт, SHA-256 `e532696a4ff9629937822017e966ab78895fb82592081077ff4cfb9612605c2e`.
-- `INFINITY-AGENT-1.9.0-x86_64.AppImage` — 369 924 565 байт, SHA-256 `0683a1bcb10478ad4a8c78eccef8cdf78e760196f042b19e6151fa344e3508c0`.
+- `infinity-agent-1.9.0-1-x86_64.pkg.tar.zst` - 367 708 738 байт, SHA-256 `383c0169c6008ef0c205cb3951094323cd53fc7424545179d85d938fe617a0c7`.
+- `INFINITY-AGENT-1.9.0-x86_64.AppImage` - 369 932 760 байт, SHA-256 `e81a2c076c6d109e68d0b9c9ba815969d479a742857d3edf30c9f29a8393e96f`.
 
 Пакет проверен установкой в чистом контейнере `archlinux:latest`: `pacman -U` проходит, файлы на месте, `/opt/infinity-agent/chrome-sandbox` имеет режим 4755, встроенный Electron запускается (`ELECTRON_RUN_AS_NODE=1` → Node 24.21.0), в `resources/app/server.js` присутствует MiniApp API, в `package.json` имя `infinity-agent`, в HTML — заголовок INFINITY-AGENT и путь логотипа-бесконечности, иконка приложения совпадает с новой иконкой. Пакет не требует системного Electron — Electron и runtime (Python/ffmpeg/Tesseract) уже внутри `/opt/infinity-agent`. `PKGBUILD` также объявляет `conflicts=('ferstagent')` и `replaces=('ferstagent')` для чистой замены старого пакета.
 
