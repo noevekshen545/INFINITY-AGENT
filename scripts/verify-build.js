@@ -184,6 +184,9 @@ function httpJson(port, urlPath, token) {
       read('src/builtin/shell.js').includes('runSandboxed') && read('src/models.js').includes('secretStore') &&
       read('src/builtin/rpc-script.js').includes("name: 'run_rpc_script'") && read('src/rpc-bridge.js').includes('startRpcBridge') &&
       read('tools/rpc/ferst_rpc.py').includes('def try_call') && read('tools/rpc/ferst_rpc.py').includes('class ToolError') &&
+      read('src/tools.js').includes('autoVerifyEdit') && read('src/tools.js').includes('Автопроверка после правки') &&
+      agent.includes('{ split: true }') && agent.includes('Служебный контекст INFINITY-AGENT') &&
+      read('src/code-index.js').includes('rankRepoMap') && read('src/code-index.js').includes('Ключевые символы (по связности)') &&
       html.includes('btnCodeDiagnostics') && html.includes('setLspServers') && html.includes('setPriceCached') &&
       agent.includes('compressWorkingMessages') && agent.includes('expandCompressed') && tok.includes('cachedInputPer1M'));
   };

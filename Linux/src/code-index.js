@@ -634,6 +634,83 @@ function formatTopSymbols(symbols, max = 4) {
   return picked.join(', ');
 }
 
+const REPO_SCAN_MAX_CHARS = 12 * 1024 * 1024;
+const REPO_NAME_RE = /[A-Za-z_$][A-Za-z0-9_$]{1,80}/g;
+const REPO_KIND_WEIGHT = {
+  function: 1.6, class: 1.9, method: 1.15, interface: 1.35, type: 1.25, enum: 1.1,
+  const: 0.85, let: 0.8, var: 0.75,
+};
+
+/**
+ * Ранжирование repo-map по связности: считаем упоминания символов в других файлах
+ * (аналог graph ranking aider, без tree-sitter и внешних зависимостей).
+ */
+function rankRepoMap(records) {
+  const defs = new Map(); // имя символа → [{ path, line, kind }]
+  for (const rec of records) {
+    for (const sym of rec.symbols || []) {
+      if (!sym || !sym.name) continue;
+      const name = String(sym.name);
+      let arr = defs.get(name);
+      if (!arr) { arr = []; defs.set(name, arr); }
+      if (arr.length < 6) arr.push({ path: rec.path, line: sym.line || 0, kind: sym.kind || 'symbol' });
+    }
+  }
+  const refs = new Map();
+  const externalRefs = new Map();
+  let scanned = 0;
+  for (const rec of records) {
+    if (scanned >= REPO_SCAN_MAX_CHARS) break;
+    const text = String(rec.content || rec.head || '');
+    const part = text.length > 80000 ? text.slice(0, 80000) : text;
+    scanned += part.length;
+    REPO_NAME_RE.lastIndex = 0;
+    let m;
+    while ((m = REPO_NAME_RE.exec(part))) {
+      const name = m[0];
+      const arr = defs.get(name);
+      if (!arr) continue;
+      refs.set(name, (refs.get(name) || 0) + 1);
+      if (!arr.some((d) => d.path === rec.path)) externalRefs.set(name, (externalRefs.get(name) || 0) + 1);
+    }
+  }
+  const scored = records.map((rec) => {
+    const syms = Array.isArray(rec.symbols) ? rec.symbols : [];
+    let ext = 0;
+    let total = 0;
+    const rankedSym = syms.map((s) => {
+      const r = refs.get(s.name) || 0;
+      const ex = externalRefs.get(s.name) || 0;
+      const kw = REPO_KIND_WEIGHT[s.kind] || 1;
+      ext += ex * kw;
+      total += r * kw * 0.2;
+      return { ...s, _refs: r, _ext: ex };
+    });
+    rankedSym.sort((a, b) => (b._ext - a._ext) || (b._refs - a._refs) || String(a.name).localeCompare(String(b.name)));
+    const depth = String(rec.path || '').split('/').length;
+    const base = path.basename(String(rec.path || '')).toLowerCase();
+    let score = ext * 2.2 + total + Math.min(6, rankedSym.length * 0.4) + Math.min(3, Math.log10((rec.lines || 0) + 1));
+    if (depth === 1) score += 1.2;
+    else if (depth === 2) score += 0.5;
+    if (/^(index|main|app|server|cli|agent|core|api)\.(js|ts|py|go|rs|java|rb|php|c|cpp)$/.test(base)) score += 1.5;
+    if (/(^|\/)(tests?|__tests__|specs?)\//i.test(rec.path) || /\.(test|spec)\.[^.]+$/i.test(rec.path)) score *= 0.45;
+    if (/\.(md|markdown|txt|rst)$/i.test(rec.path)) score *= 0.55;
+    return { rec, score, rankedSym };
+  });
+  scored.sort((a, b) => (b.score - a.score) || String(a.rec.path).localeCompare(String(b.rec.path)));
+  const keySymbols = [];
+  for (const [name, arr] of defs) {
+    const ex = externalRefs.get(name) || 0;
+    const total = refs.get(name) || 0;
+    if (total < 2 && ex < 1) continue;
+    const d = arr[0];
+    const kw = REPO_KIND_WEIGHT[d.kind] || 1;
+    keySymbols.push({ name, path: d.path, line: d.line, kind: d.kind, ext: ex, score: ex * 3 + total + kw * 2 });
+  }
+  keySymbols.sort((a, b) => (b.score - a.score) || (b.ext - a.ext) || a.name.localeCompare(b.name));
+  return { scored, keySymbols };
+}
+
 /* ------------------------------------------------------------------ */
 /* CodeIndex                                                           */
 /* ------------------------------------------------------------------ */
@@ -1012,6 +1089,7 @@ class CodeIndex {
     if (!index) return clipText(`${basename} — индекс кодовой базы недоступен`, limit);
 
     const records = (index.files || []).slice().sort((a, b) => String(a.path || '').localeCompare(String(b.path || '')));
+    const ranking = rankRepoMap(records);
     const totalSymbols = countSymbols(records);
     const lines = [`${basename} — ${records.length} файлов, ${totalSymbols} символов`];
 
@@ -1027,9 +1105,17 @@ class CodeIndex {
       }
     }
 
-    lines.push('Файлы:');
-    for (const rec of records) {
-      const syms = formatTopSymbols(rec.symbols, 4);
+    if (ranking.keySymbols.length) {
+      lines.push('Ключевые символы (по связности):');
+      for (const s of ranking.keySymbols.slice(0, 10)) {
+        lines.push(`  ${KIND_SHORT[s.kind] || s.kind || 'symbol'} ${s.name} — ${s.path}${s.line ? ':' + s.line : ''} (ссылок: ${s.ext})`);
+      }
+    }
+
+    lines.push('Файлы (по важности):');
+    for (const item of ranking.scored) {
+      const rec = item.rec;
+      const syms = formatTopSymbols(item.rankedSym, 4);
       lines.push(syms ? `${rec.path} — ${syms}` : `${rec.path}`);
     }
     if (!records.length) lines.push('  (файлы не найдены)');
@@ -1042,4 +1128,4 @@ class CodeIndex {
   }
 }
 
-module.exports = { CodeIndex, extractSymbols, scoreMatch };
+module.exports = { CodeIndex, extractSymbols, scoreMatch, rankRepoMap };

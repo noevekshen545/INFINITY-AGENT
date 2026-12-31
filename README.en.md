@@ -27,6 +27,9 @@ It works with **any OpenAI-compatible API** — a local engine (LM Studio, Ollam
 - **Memory** — SQLite FTS5 + BM25, versioned facts (`subject · attribute = value`), summary tree (`turn → session → topic`), HRR/VSA associations, background auto-reflection, project memory `agent.md`, interactive knowledge graph, optional embeddings and external vector engines (Qdrant, Chroma, Weaviate, Pinecone, custom HTTP). Falls back to TF-IDF when `node:sqlite` is unavailable.
 - **Tools** — files & edits, code search, terminal and background processes, git (including worktrees), browser panel, web search / HTTP, LSP diagnostics, codebase & git index, agent-created tools (`tools/*.js|*.py`), **ToolForge**, skills, plugins, **MCP** client/server, ACP server.
 - **RPC scripts (zero-context-cost turns)** — `run_rpc_script` runs a Python script that can call any agent tool via `from ferst_rpc import call, try_call, list_tools`. Intermediate calls and their results never enter the chat context: the model only receives `exit_code`, script `stdout`/`stderr` and a compact call summary. Nested calls still go through permissions, confirmations, hooks, snapshots and audit; regular tool-calls remain available.
+- **Automatic edit verification** — after `write_file` / `edit_file` / `multi_edit` on code files, LSP (or built-in JS/JSON/Python checking) runs automatically and appends errors to the tool result, so the model fixes them immediately without an extra step. Warnings stay out of context; disabled together with LSP.
+- **Prompt-cache discipline** — a stable system prompt plus append-only history; memories, skills, library snippets, `agent.md`, hints and date/time are attached at the end of the current user message so KV/prompt caches stay warm.
+- **Connectivity-ranked repo map** — `codebase_map` ranks files and key symbols by cross-file references (graph-style, zero dependencies), putting the most connected entry points first.
 - **Agentic workflows** — Plan/Build modes, reasoning effort, unlimited steps with loop detection and task completion enforcement, message queue, parallel sessions, isolated **profiles**, **bots & roles** (including group chat), **Curator**, named **sub-agent roles** (`reviewer`, `researcher`, `tester`, `coder`, custom `.ferst/agents/*.md`), worktree isolation, cron/background jobs, live conversation and persona.
 - **Models** — shared registry of local/cloud models, **OpenCode model import**, **Hermes Agent backend**, per-action models (compression, reflection, sub-agents), fallback chains, daily budgets, token/cost accounting, prompt caching, network retries and stream continuation.
 - **Mini-apps** — notes, books, ZIM reader, Monaco editor and custom mini-apps with the **MiniApp SDK** (`window.ferst.ask`, `ferst.agent.askStream`, `ferst.agent.sendToChat`), `/miniapp-api/*` routes, widgets and WinBox windows.
@@ -59,7 +62,7 @@ cd INFINITY-AGENT
 node server.js        # web UI → http://localhost:3000 (no dependencies needed)
 npm install           # optional: Electron for the dock panel
 npm run dock          # Electron dock panel
-npm test              # smoke + 164 unit tests (163 pass, 1 skip)
+npm test              # smoke + 166 unit tests (165 pass, 1 skip)
 ```
 
 Linux portable copy:
@@ -92,7 +95,7 @@ electron/     dock window, tray, hotkeys, updater, region capture
 Linux/        portable Linux copy with platform-specific implementations
 arch/         Arch PKGBUILD, .SRCINFO, build/install scripts, README
 scripts/      build, icons, verification, MCP/ACP/RL servers
-test/         smoke and unit tests (164 tests)
+test/         smoke and unit tests (166 tests)
 docs/         detailed Russian guide, screenshots, design docs
 ```
 

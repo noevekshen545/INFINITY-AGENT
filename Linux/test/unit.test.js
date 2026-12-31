@@ -9251,6 +9251,8 @@ test('индекс кодовой базы: сборка, поиск симво�
   const dir = tmp('codeindex');
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'src', 'math.js'), 'export function calculateSum(a, b) {\n  return a + b;\n}\nexport class CalculatorWidget {}\n');
+  fs.writeFileSync(path.join(dir, 'src', 'use.js'), 'import { calculateSum } from "./math.js";\nexport const total = calculateSum(1, 2) + calculateSum(3, 4);\n');
+  fs.writeFileSync(path.join(dir, 'aaa_isolated.js'), 'export function lonelyHelper() {\n  return 1;\n}\n');
   fs.writeFileSync(path.join(dir, 'README.md'), '# Demo\ncalculateSum documentation\n');
   const git = (args) => spawnSyncNewFeat('git', args, { cwd: dir, encoding: 'utf8', windowsHide: true });
   if (git(['init']).status === 0) {
@@ -9269,8 +9271,13 @@ test('индекс кодовой базы: сборка, поиск симво�
   assert.ok(found.results.some((r) => r.path === 'src/math.js'));
   const cls = await ci.search('CalculatorWidget', { limit: 10, includeGit: false });
   assert.ok(cls.results.some((r) => r.type === 'symbol' || r.path === 'src/math.js'));
-  const map = await ci.repoMap({ maxChars: 2000 });
+  const map = await ci.repoMap({ maxChars: 4000 });
   assert.ok(map.includes('math.js'));
+  assert.match(map, /Ключевые символы \(по связности\)/, 'repo-map содержит секцию ключевых символов');
+  assert.match(map, /calculateSum — src\/math\.js:1 \(ссылок: \d+\)/, 'calculateSum отранжирован по внешним ссылкам');
+  assert.ok(map.indexOf('src/math.js') < map.indexOf('aaa_isolated.js'), 'связный файл должен идти выше изолированного');
+  const ranked = require('../src/code-index').rankRepoMap;
+  assert.equal(typeof ranked, 'function');
 });
 
 test('автообновление: проверка манифеста, загрузка с SHA-256 и отклонение подмены', async (t) => {
@@ -9539,6 +9546,107 @@ test('rpc-скрипты: Python вызывает инструменты чер�
   assert.equal(toolMsgs.length, 1, 'в контексте только один внешний tool-результат');
   assert.ok(toolMsgs[0].content.includes('done'));
   assert.ok(!toolMsgs[0].content.includes('UNIQUE_INNER_CONTENT_ABC123'), 'содержимое вложенного read_file не попало в контекст');
+});
+
+test('tools: автопроверка LSP после write_file/edit_file возвращает ошибки сразу', async () => {
+  const dir = tmp('autoverify');
+  const settings = { permissions: { mode: 'auto', rules: [] }, workspace: dir, lsp: { enabled: true } };
+  const permissions = new PermissionManager({ getSettings: () => settings });
+  const registry = new ToolRegistry({ root: dir, memory: null, getSettings: () => settings, permissions });
+  await registry.init();
+  const session = { id: 'sess-verify', workspace: dir };
+  const calls = [];
+  registry.lsp = {
+    async diagnostics(file, opts) {
+      calls.push({ file, opts });
+      return {
+        source: 'mock-lsp',
+        diagnostics: [
+          { file, line: 2, column: 3, severity: 'error', message: 'Expected semicolon' },
+          { file, line: 4, column: 1, severity: 'warning', message: 'unused warning' },
+        ],
+      };
+    },
+  };
+  const out = await registry.execute('write_file', JSON.stringify({ path: 'lib/a.js', content: 'const a = 1\n' }), { session, toolCallId: 'verify-1' });
+  assert.equal(out.ok, true, out.error || out.result);
+  assert.match(out.result, /Автопроверка после правки \(mock-lsp\) — ошибок: 1/);
+  assert.match(out.result, /lib\/a\.js:2:3: Expected semicolon/);
+  assert.ok(!out.result.includes('unused warning'), 'предупреждения не засоряют ответ инструмента');
+  assert.equal(calls.length, 1);
+  assert.equal(path.resolve(calls[0].file), path.resolve(dir, 'lib', 'a.js'));
+  assert.equal(path.resolve(calls[0].opts.root), path.resolve(dir));
+
+  registry.lsp = { async diagnostics() { return { source: 'mock-lsp', diagnostics: [] }; } };
+  const out2 = await registry.execute('edit_file', JSON.stringify({ path: 'lib/a.js', old_string: 'const a = 1', new_string: 'const a = 2' }), { session });
+  assert.equal(out2.ok, true, out2.error || out2.result);
+  assert.ok(!out2.result.includes('Автопроверка'), 'без ошибок блок не добавляется');
+
+  let nonCodeCalls = 0;
+  registry.lsp = { async diagnostics() { nonCodeCalls++; return { source: 'mock-lsp', diagnostics: [{ severity: 'error', message: 'x' }] }; } };
+  const outMd = await registry.execute('write_file', JSON.stringify({ path: 'README.md', content: '# test\n' }), { session });
+  assert.equal(outMd.ok, true, outMd.error || outMd.result);
+  assert.equal(nonCodeCalls, 0, 'markdown не проверяется как код');
+
+  settings.lsp.enabled = false;
+  registry.lsp = { async diagnostics() { nonCodeCalls++; return { source: 'mock-lsp', diagnostics: [{ severity: 'error', message: 'x' }] }; } };
+  const outOff = await registry.execute('write_file', JSON.stringify({ path: 'lib/b.js', content: 'const b = 1;\n' }), { session });
+  assert.equal(outOff.ok, true, outOff.error || outOff.result);
+  assert.equal(nonCodeCalls, 0, 'при выключенном LSP автопроверка не запускается');
+});
+
+test('agent: дисциплина кэша — стабильный system prompt, динамический контекст в хвосте', async () => {
+  const dir = tmp('cache');
+  const settings = { permissions: { mode: 'auto', rules: [] }, workspace: dir, lsp: { enabled: false } };
+  const permissions = new PermissionManager({ getSettings: () => settings });
+  const registry = new ToolRegistry({ root: dir, memory: null, getSettings: () => settings, permissions });
+  await registry.init();
+  const calls = [];
+  const engine = {
+    model: 'mock-cache', contextLength: 100000,
+    async chat(opts) {
+      calls.push(opts);
+      return { content: 'ok', reasoning: '', tool_calls: [], finish_reason: 'stop', timing: {} };
+    },
+  };
+  let turn = 0;
+  const fakeMemory = {
+    async buildAutoContext() { return { enabled: false }; },
+    async searchHybrid() {
+      turn++;
+      return [{ kind: 'fact', subject: 'Проект', attribute: 'факт', value: 'динамическое-значение-' + turn, file: 'fact' }];
+    },
+  };
+  const agent = new Agent({ engine, registry, memory: fakeMemory });
+  const session = { id: 'sess-cache', title: 'cache', messages: [], workspace: dir };
+  await agent.run({ session, userMessage: 'первый вопрос', onEvent: () => {} });
+  await agent.run({ session, userMessage: 'второй вопрос', onEvent: () => {} });
+  assert.equal(calls.length, 2);
+  const sys0 = String(calls[0].messages[0].content);
+  const sys1 = String(calls[1].messages[0].content);
+  assert.equal(sys0, sys1, 'system prompt должен быть байт-в-байт стабильным между ходами');
+  assert.ok(!sys0.includes('динамическое-значение'), 'динамическая память не попадает в system prompt');
+  assert.ok(!sys0.includes('Текущие дата и время'), 'дата вынесена из стабильного system prompt');
+  const dyn0 = calls[0].messages[calls[0].messages.length - 1];
+  const dyn1 = calls[1].messages[calls[1].messages.length - 1];
+  assert.equal(dyn0.role, 'user');
+  assert.match(String(dyn0.content), /Служебный контекст/);
+  assert.match(String(dyn0.content), /динамическое-значение-1/);
+  assert.match(String(dyn1.content), /второй вопрос[\s\S]*динамическое-значение-2/);
+  // История append-only: второй запрос = system + user1 + assistant1 + user2(+контекст)
+  assert.equal(calls[1].messages.length, 4);
+  assert.equal(calls[1].messages[1].content, 'первый вопрос');
+  assert.equal(calls[1].messages[2].content, 'ok');
+  assert.equal(calls[1].messages[3].role, 'user');
+  // split-режим buildSystemPrompt: system не зависит от memResults, dynamic — зависит
+  const p1 = agent.buildSystemPrompt([{ kind: 'fact', subject: 'X', attribute: 'a', value: 'v1', file: 'f' }], { workspace: dir }, [], [], [], '', null, '', { split: true });
+  const p2 = agent.buildSystemPrompt([{ kind: 'fact', subject: 'X', attribute: 'a', value: 'v2', file: 'f' }], { workspace: dir }, [], [], [], '', null, '', { split: true });
+  assert.equal(p1.system, p2.system);
+  assert.match(p1.dynamic, /X · a = v1/);
+  assert.match(p2.dynamic, /X · a = v2/);
+  // Полный buildSystemPrompt (совместимость) по-прежнему включает динамические блоки
+  const full = agent.buildSystemPrompt([{ kind: 'fact', subject: 'X', attribute: 'a', value: 'v3', file: 'f' }], { workspace: dir }, []);
+  assert.match(full, /X · a = v3/);
 });
 
 test('ребрендинг: INFINITY-AGENT, логотип-бесконечность, совместимость данных FerstAgent', () => {

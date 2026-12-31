@@ -25,6 +25,7 @@ const { execFile, spawn } = require('child_process');
 const { previewArgs, matchTextFor } = require('./permissions');
 const { sliceSafe } = require('./textsafe');
 const { buildChangePreview } = require('./diff-preview');
+const { languageOf } = require('./lsp');
 
 const BUILTIN_DIR = path.join(__dirname, 'builtin');
 const CUSTOM_DIR = 'tools';
@@ -32,7 +33,32 @@ const MAX_RESULT = 30000;
 const PYTHON_TIMEOUT = 60000;
 // Инструменты, меняющие файлы: для карточки в чате собираем diff (добавленные строки — зелёные, удалённые — красные)
 const DIFF_PREVIEW_TOOLS = new Set(['write_file', 'edit_file', 'multi_edit']);
+const AUTO_VERIFY_LANGS = new Set(['javascript', 'typescript', 'python', 'json', 'go', 'rust', 'c', 'cpp', 'java', 'ruby', 'php', 'shell']);
 const DIFF_PREVIEW_MAX_BYTES = 512 * 1024;
+const AUTO_VERIFY_TIMEOUT_MS = 6000;
+
+/** Автопроверка правки кода через LSP/статическую диагностику: ошибки сразу возвращаются модели. */
+async function autoVerifyEdit({ lsp, abs, rel, root, settings }) {
+  if (!lsp || typeof lsp.diagnostics !== 'function') return '';
+  if (settings && settings.lsp && settings.lsp.enabled === false) return '';
+  const lang = languageOf(abs);
+  if (!AUTO_VERIFY_LANGS.has(lang)) return '';
+  try { if (!fs.statSync(abs).isFile()) return ''; } catch { return ''; }
+  let timer = null;
+  let res = null;
+  try {
+    res = await Promise.race([
+      lsp.diagnostics(abs, { root }),
+      new Promise((resolve) => { timer = setTimeout(() => resolve(null), AUTO_VERIFY_TIMEOUT_MS); if (timer.unref) timer.unref(); }),
+    ]);
+  } catch { res = null; }
+  finally { if (timer) clearTimeout(timer); }
+  const all = res && Array.isArray(res.diagnostics) ? res.diagnostics : [];
+  const errors = all.filter((d) => d && (d.severity === 'error' || Number(d.severity) === 1)).slice(0, 15);
+  if (!errors.length) return '';
+  const lines = errors.map((d) => `${rel}:${d.line || 1}:${d.column || 1}: ${String(d.message || 'ошибка').slice(0, 300)}`);
+  return `\n\n[Автопроверка после правки (${(res && res.source) || 'lsp'}) — ошибок: ${errors.length}. Исправь их до завершения задачи.]\n` + lines.join('\n');
+}
 
 async function readDiffFile(abs) {
   try {
@@ -589,7 +615,21 @@ class ToolRegistry {
       }
       if (result === null || result === undefined) result = 'ok';
       if (typeof result !== 'string') result = JSON.stringify(result, null, 2);
-      if (result.length > MAX_RESULT) {
+      let verifyNote = '';
+      if (DIFF_PREVIEW_TOOLS.has(name) && typeof args.path === 'string' && args.path.trim() && this.lsp) {
+        try {
+          const abs = (diffProbe && diffProbe.abs) ? diffProbe.abs : path.resolve(root, args.path);
+          const rel = path.relative(root, abs);
+          if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+            verifyNote = await autoVerifyEdit({ lsp: this.lsp, abs, rel: rel.replace(/\\/g, '/'), root, settings: ctx.settings });
+          }
+        } catch { verifyNote = ''; }
+      }
+      if (verifyNote) {
+        const room = Math.max(1200, MAX_RESULT - verifyNote.length);
+        if (result.length > room) result = sliceSafe(result, room) + `\n… [обрезано, всего ${result.length} символов]`;
+        result += verifyNote;
+      } else if (result.length > MAX_RESULT) {
         result = sliceSafe(result, MAX_RESULT) + `\n… [обрезано, всего ${result.length} символов]`;
       }
       const out = { ok: true, result, ms: Date.now() - started, denied: false };

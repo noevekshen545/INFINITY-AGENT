@@ -2262,8 +2262,14 @@ hint}`. Если задача выполнена (обычный вопрос/б
 ### Песочница shell-команд
 Включается в «Настройки → Инструменты → Песочница shell-команд» (`settings.shellSandbox`, по умолчанию выключено). Backend выбирается автоматически: Linux `bwrap` (read-only корень, запись только в рабочую папку, tmpfs `/tmp`, без сети), macOS `sandbox-exec`, Windows/Linux с Docker — контейнер `node:22-bookworm` с `--network none`, лимитами CPU/RAM/PID, `--cap-drop ALL` и `no-new-privileges`. Если backend недоступен, команда выполняется локально с явным предупреждением в выводе. Аргументы сборщиков проверяются юнит-тестами.
 
+### Автопроверка правок кода (LSP)
+После успешного `write_file`, `edit_file` или `multi_edit` для файлов кода (`js/mjs/cjs/jsx/ts/tsx/py/json/go/rs/c/cc/cpp/java/rb/php/sh`) автоматически вызывается `ctx.lsp.diagnostics` (внешний language server или встроенная проверка JS/JSON/Python) с таймаутом 6 с. Только ошибки (`severity=error`) — до 15 штук — добавляются к результату инструмента блоком `[Автопроверка после правки …]`; предупреждения не попадают в контекст. Если LSP выключен в настройках (`settings.lsp.enabled = false`) или расширение не кодовое, проверка пропускается. Модель видит синтаксические/типовые ошибки сразу и исправляет их без отдельного хода.
+
+### Дисциплина кэша промптов
+`buildSystemPrompt()` разделён на стабильную часть (`{ split: true }` → `system`) и динамический контекст (`dynamic`): воспоминания, навыки, библиотека, `agent.md`, подсказки автотрека и актуальные дата/время. В `Agent.run` стабильный system prompt остаётся байт-в-байт одинаковым между ходами (плюс `extraSystem` режима), история передаётся append-only, а динамический блок добавляется в конец последнего пользовательского сообщения как «Служебный контекст». Это сохраняет KV-кэш локальных движков и prompt caching облачных провайдеров; полный вызов `buildSystemPrompt(...)` без `split` по-прежнему возвращает всё одним текстом для совместимости.
+
 ### Индекс кодовой базы и git-истории
-Инструменты `codebase_search` и `codebase_map` (файлы, символы JS/TS/Python/Go/Rust/Java/C#/C++/PHP/Ruby/Shell, сообщения и хеши git-коммитов, компактная repo-map). API: `POST /api/code-index/build`, `GET /api/code-index/status|search?q=|map`.
+Инструменты `codebase_search` и `codebase_map` (файлы, символы JS/TS/Python/Go/Rust/Java/C#/C++/PHP/Ruby/Shell, сообщения и хеши git-коммитов, компактная repo-map). `repoMap` ранжирует файлы и секцию «Ключевые символы» по связности: считаются упоминания определённых символов в других файлах (графовый рейтинг без tree-sitter и внешних зависимостей), с бонусом точкам входа (`index/main/app/server/...`) и понижением тестов/документации; сканирование ограничено 12 МБ. API: `POST /api/code-index/build`, `GET /api/code-index/status|search?q=|map`.
 
 ### RPC-скрипты (zero-context-cost turns)
 Инструмент `run_rpc_script` (`src/builtin/rpc-script.js`, `src/rpc-bridge.js`, `tools/rpc/ferst_rpc.py`) позволяет заменить длинную цепочку tool-calls одним вызовом: агент передаёт Python-код (`code`) или путь к `.py`-файлу в рабочей папке (`script`), а скрипт вызывает любые инструменты через локальный RPC:
@@ -2304,5 +2310,8 @@ Windows-сборка подписывается при наличии серти
 - **Codebase index and git history** — `codebase_search`, `codebase_map`; `/api/code-index/{status,build,search,map}`.
 - **Tracing, replay, evals** — per-turn traces in `data/traces`, `/api/traces`, replay; eval harness with contains/forbid/regex checks and run history in `data/evals`.
 - **RPC scripts** — `run_rpc_script` runs Python code/`.py` files that call any tool via `from ferst_rpc import call, try_call, list_tools`; inner calls are authorized, confirmed, audited and hooked like normal tool-calls but stay out of the chat context (zero-context-cost turns).
+- **Automatic edit verification** — code edits run LSP/static diagnostics right away and append errors to the tool result; warnings are ignored; honors `settings.lsp.enabled`.
+- **Prompt-cache discipline** — stable system prompt plus append-only history; dynamic memory/skills/library/project notes/date are attached to the tail of the current user message.
+- **Connectivity-ranked repo map** — `codebase_map` ranks key symbols and files by cross-file references with entry-point bonuses and test/doc down-weighting.
 - **Hooks and event triggers** — local commands on agent events (`pre_tool`, `post_tool`, turn/session/tool/command/test/build/file/git events) and triggers for webhook, file changes, git commits and command/test/build results, with prompt/command/webhook actions.
 - **Signing and auto-update** — Windows signing via `CSC_LINK`/`CSC_KEY_PASSWORD` or `FERST_WIN_CERT_FILE`/`FERST_WIN_CERT_PASSWORD` (skipped without a cert); JSON update manifest via `FERST_UPDATE_URL` or `update-config.json`, SHA-256 verified download and installer launch in Electron.

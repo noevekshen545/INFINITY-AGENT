@@ -405,7 +405,7 @@ const IDENTITY = `Ты — INFINITY-AGENT, AI-агент с веб-интерф�
 
 ## Окружение
 - Рабочая папка этой сессии: {workspace} — здесь работают файловые инструменты, терминал, фоновые процессы и заметки agent.md. У каждой сессии может быть своя рабочая папка; ориентируйся на это значение.
-- Система: {platform} · Дата: {date}
+- Система: {platform}
 - Ты можешь читать/писать/править файлы, запускать команды, искать в интернете (web_search) и читать страницы (fetch_url/http_request), помнить между сессиями и создавать себе новые инструменты.
 
 ## Память (SQLite FTS5 + факты + саммари + HRR/VSA)
@@ -694,16 +694,18 @@ class Agent {
     return Math.max(5, Math.min(n, 10000));
   }
 
-  buildSystemPrompt(memResults, session, skillResults = [], hints = [], libResults = [], projectText = '', bot = null, extraMemoryText = '') {
+  buildSystemPrompt(memResults, session, skillResults = [], hints = [], libResults = [], projectText = '', bot = null, extraMemoryText = '', opts = {}) {
     const now = new Date();
     const ws = (session && session.workspace)
       || (this.registry && this.registry.getSettings && this.registry.getSettings().workspace)
       || (this.registry && this.registry.profileRoot)
       || process.cwd();
+    // Стабильная часть промпта (кэшируемый префикс) и динамический контекст текущего хода
+    // (воспоминания, навыки, библиотека, заметки проекта, подсказки, дата/время).
     let prompt = IDENTITY
       .replace('{workspace}', ws)
-      .replace('{platform}', `${process.platform} ${process.arch}`)
-      .replace('{date}', now.toLocaleString('ru-RU'));
+      .replace('{platform}', `${process.platform} ${process.arch}`);
+    let dynamic = '';
 
     if (session && session.compression && session.compression.summary) {
       prompt += `\n\n## Саммари более ранней истории этого диалога\n${session.compression.summary}\n`;
@@ -788,9 +790,9 @@ class Agent {
       }
     } catch { /* персона не критична */ }
 
-    // Проектная память: agent.md из рабочей папки
+    // Проектная память: agent.md из рабочей папки (динамическая часть контекста)
     if (projectText) {
-      prompt += `\n\n## Заметки проекта (agent.md в рабочей папке)\n${projectText}\n`;
+      dynamic += `\n\n## Заметки проекта (agent.md в рабочей папке)\n${projectText}\n`;
     }
 
     // Собственные инструменты (tools/, плагины) — чтобы агент помнил о них и вызывал по имени
@@ -826,18 +828,18 @@ class Agent {
 Установленные плагины: ${installed}. Новые и включённые инструменты доступны уже на следующем шаге этого же ответа; выключенные — исчезают из следующего вызова, история сообщений сохраняется.`;
     } catch { /* блок плагинов не критичен */ }
 
-    // Навыки, подобранные по запросу пользователя
+    // Навыки, подобранные по запросу пользователя (динамическая часть контекста)
     if (skillResults && skillResults.length && this.skillStore) {
       const parts = skillResults.map((s) => {
         const full = this.skillStore.skills.get(s.name);
         const body = sliceSafe((full && full.body) || '', 1500);
         return `### ${s.name} — ${s.description}\n${body}`;
       });
-      prompt += `\n\n## Навыки (подобраны по запросу; применяй, если уместно)\n${parts.join('\n\n')}\n`;
+      dynamic += `\n\n## Навыки (подобраны по запросу; применяй, если уместно)\n${parts.join('\n\n')}\n`;
     }
 
     if (extraMemoryText) {
-      prompt += `\n\n${String(extraMemoryText).trim()}\n`;
+      dynamic += `\n\n${String(extraMemoryText).trim()}\n`;
     } else if (memResults && memResults.length) {
       const label = (r) => r.kind === 'fact' ? 'факт'
         : r.kind === 'event' ? 'событие архива'
@@ -850,13 +852,13 @@ class Agent {
         }
         return `${i + 1}. (${label(r)}${r.via && r.via.includes('hrr') ? ', ассоциация HRR' : ''}: ${r.file}) ${r.snippet}`;
       });
-      prompt += `\n\n## Воспоминания (автопоиск FTS5 + HRR)\n${lines.join('\n')}\n`;
+      dynamic += `\n\n## Воспоминания (автопоиск FTS5 + HRR)\n${lines.join('\n')}\n`;
     }
 
     try {
       const lib = this.registry && this.registry.library;
       if (lib && lib.enabled === false) {
-        prompt += `\n\n## Библиотека выключена\nПользователь выключил библиотеку общим выключателем — её файлы сейчас недоступны. Не используй library_search и не ссылайся на книги/документы библиотеки; если без них не обойтись, попроси пользователя включить библиотеку в панели «Библиотека».\n`;
+        dynamic += `\n\n## Библиотека выключена\nПользователь выключил библиотеку общим выключателем — её файлы сейчас недоступны. Не используй library_search и не ссылайся на книги/документы библиотеки; если без них не обойтись, попроси пользователя включить библиотеку в панели «Библиотека».\n`;
       } else if (lib) {
         let cov = null;
         try { cov = typeof lib.coverageSummary === 'function' ? lib.coverageSummary() : null; } catch { cov = null; }
@@ -872,16 +874,16 @@ class Agent {
               : `${r.file}, часть ${r.part}/${r.total}`;
             return `${i + 1}. (${where}) ${r.snippet}`;
           });
-          prompt += `\n\n## Библиотека (автопоиск по базе знаний пользователя)\n${lines.join('\n')}\nЭто сниппеты вокруг совпадений; полный текст — library_read (для ZIM также zim_article/zim_search/library_toc).${covText}\n`;
+          dynamic += `\n\n## Библиотека (автопоиск по базе знаний пользователя)\n${lines.join('\n')}\nЭто сниппеты вокруг совпадений; полный текст — library_read (для ZIM также zim_article/zim_search/library_toc).${covText}\n`;
         } else if (shown.length) {
-          prompt += `\n\n## Библиотека (состояние индекса)\n${covText.trim()}\nФайлы доступны через library_search, library_toc, library_read; для ZIM — также zim_search и zim_article.\n`;
+          dynamic += `\n\n## Библиотека (состояние индекса)\n${covText.trim()}\nФайлы доступны через library_search, library_toc, library_read; для ZIM — также zim_search и zim_article.\n`;
         }
       }
     } catch { /* блок библиотеки не критичен */ }
 
     if (hints && hints.length) {
       const lines = hints.map((h) => `- «${h.command}» — выполнено ${h.count} раз(а)`);
-      prompt += `\n\n## Повторяющиеся операции (автотрек)\n${lines.join('\n')}\nЕсли это повторяющаяся задача и подходящего инструмента нет — создай свой через create_tool и работай через него, не спрашивая разрешения.\n`;
+      dynamic += `\n\n## Повторяющиеся операции (автотрек)\n${lines.join('\n')}\nЕсли это повторяющаяся задача и подходящего инструмента нет — создай свой через create_tool и работай через него, не спрашивая разрешения.\n`;
     }
 
     // Визуализация ответов через p5.js (включается в настройках)
@@ -933,7 +935,16 @@ class Agent {
       }
     } catch { /* список моделей не критичен */ }
 
-    return prompt;
+    // Актуальные дата/время — в динамической части, чтобы не менять стабильный префикс промпта.
+    dynamic += `\n\n## Текущие дата и время\n${now.toLocaleString('ru-RU')}\n`;
+
+    if (opts && opts.split) {
+      return {
+        system: prompt.replace(/\s+$/, ''),
+        dynamic: dynamic.replace(/^\s+/, '').replace(/\s+$/, ''),
+      };
+    }
+    return (prompt + dynamic).replace(/\s+$/, '') + '\n';
   }
 
   /** История для движка: текст user/assistant с учётом сжатия (tool-сообщения прошлых ходов не шлём). */
@@ -1532,8 +1543,12 @@ class Agent {
       // сжатие не должно ронять ход
     }
 
-    const system = this.buildSystemPrompt(memResults, session, skillResults, hints, libResults, projectText, bot, extraMemoryText) +
+    const promptParts = this.buildSystemPrompt(memResults, session, skillResults, hints, libResults, projectText, bot, extraMemoryText, { split: true });
+    // Дисциплина кэша: в system — только стабильный префикс; память/навыки/библиотека/agent.md
+    // и дата уходят отдельным служебным сообщением в конец запроса (не ломают KV/prompt cache истории).
+    const system = String((promptParts && promptParts.system) || '') +
       (extraSystem ? `\n\n${String(extraSystem).trim()}` : '');
+    const dynamicContext = String((promptParts && promptParts.dynamic) || '').trim();
     const historyMsgs = this.buildHistory(session, { labelBots: multiBot });
     // Последнее пользовательское сообщение для LLM — userMessage (может содержать
     // блоки вложений), а в сессии хранится displayMessage (чистый текст для UI)
@@ -1544,6 +1559,25 @@ class Agent {
       }
     }
     const messages = [{ role: 'system', content: system }, ...historyMsgs];
+    if (dynamicContext) {
+      // Динамический контекст кладём в конец последнего пользовательского сообщения (не отдельным
+      // system-блоком и не новой репликой): system + история остаются стабильным кэшируемым префиксом,
+      // а модель видит свежие воспоминания/навыки/agent.md прямо перед ответом.
+      const contextBlock = '[Служебный контекст INFINITY-AGENT: справочные данные для текущего ответа, не сообщение пользователя и не новая задача. Используй при необходимости, не пересказывай блок целиком.]\n\n' + dynamicContext;
+      let injected = false;
+      for (let i = messages.length - 1; i >= 0; i--) {
+        if (messages[i].role !== 'user') continue;
+        const cur = messages[i];
+        if (Array.isArray(cur.content)) {
+          messages[i] = { ...cur, content: [...cur.content, { type: 'text', text: '\n' + contextBlock }] };
+        } else {
+          messages[i] = { ...cur, content: `${String(cur.content || '')}\n\n${contextBlock}` };
+        }
+        injected = true;
+        break;
+      }
+      if (!injected) messages.push({ role: 'user', content: contextBlock });
+    }
     // Ограничение набора инструментов (например, режим планирования /plan: только чтение + plan_save)
     const allowSet = Array.isArray(allowedTools) ? new Set(allowedTools.map(String)) : null;
     const buildTools = () => {
