@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Библиотека — INFINITY-AGENT</title>
+  <link rel="stylesheet" href="/library-viewer.css">
+</head>
+<body class="lv-root">
+  <div class="lv-app" id="lvApp">
+    <header class="lv-top">
+      <div class="lv-top-left">
+        <button class="lv-ibtn lv-only-narrow" id="lvBtnSideMobile" type="button" title="Содержание и поиск" aria-label="Содержание и поиск">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <button class="lv-ibtn lv-only-wide" id="lvBtnSide" type="button" title="Свернуть панель" aria-label="Свернуть панель">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+        <div class="lv-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </div>
+        <div class="lv-titles">
+          <b id="lvTopTitle">Библиотека</b>
+          <span id="lvTopSub">Загрузка…</span>
+        </div>
+      </div>
+      <div class="lv-top-actions">
+        <div class="lv-group lv-hidden" id="lvZimNav">
+          <button class="lv-ibtn" id="lvZimBack" type="button" title="Назад по истории статей" aria-label="Назад">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button class="lv-ibtn" id="lvZimFwd" type="button" title="Вперёд по истории статей" aria-label="Вперёд">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button class="lv-ibtn" id="lvZimHome" type="button" title="Главная страница книги" aria-label="Главная страница книги">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h14V9.5"/></svg>
+          </button>
+          <button class="lv-ibtn" id="lvZimRandom" type="button" title="Случайная статья" aria-label="Случайная статья">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <div class="lv-group lv-hidden" id="lvViewToggle">
+          <button class="lv-seg active" type="button" data-docview="reader">Текст</button>
+          <button class="lv-seg" type="button" data-docview="original">Оригинал</button>
+        </div>
+        <div class="lv-group lv-hidden" id="lvReaderTools">
+          <button class="lv-ibtn lv-font-btn" id="lvFontDec" type="button" title="Уменьшить шрифт" aria-label="Уменьшить шрифт">A−</button>
+          <button class="lv-ibtn lv-font-btn" id="lvFontInc" type="button" title="Увеличить шрифт" aria-label="Увеличить шрифт">A+</button>
+          <button class="lv-ibtn" id="lvThemeBtn" type="button" title="Тема чтения" aria-label="Тема чтения">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          </button>
+          <button class="lv-ibtn" id="lvWidthBtn" type="button" title="Ширина текста" aria-label="Ширина текста">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>
+          </button>
+        </div>
+        <a class="lv-btn lv-hidden" id="lvDownload" href="#" download title="Скачать исходный файл">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          <span>Скачать</span>
+        </a>
+      </div>
+    </header>
+
+    <div class="lv-body">
+      <div class="lv-side-backdrop" id="lvSideBackdrop"></div>
+      <aside class="lv-side" id="lvSide">
+        <div class="lv-book-card">
+          <div class="lv-cover" id="lvCover">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </div>
+          <div class="lv-book-meta">
+            <b id="lvBookTitle">Загрузка…</b>
+            <span id="lvBookInfo">…</span>
+            <em id="lvBookNote"></em>
+          </div>
+        </div>
+        <div class="lv-side-search">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+          <input id="lvSearch" type="text" placeholder="Поиск по документу…" autocomplete="off" spellcheck="false" aria-label="Поиск">
+          <button class="lv-search-clear lv-hidden" id="lvSearchClear" type="button" title="Очистить поиск" aria-label="Очистить поиск">×</button>
+        </div>
+        <div class="lv-side-label" id="lvSideLabel">Содержание</div>
+        <nav class="lv-side-list" id="lvToc" aria-label="Содержание"></nav>
+        <div class="lv-side-foot" id="lvSideFoot"></div>
+      </aside>
+
+      <main class="lv-main" id="lvMain">
+        <div class="lv-loading" id="lvLoading">
+          <div class="lv-spinner"></div>
+          <span>Открываем документ…</span>
+        </div>
+        <div class="lv-error lv-hidden" id="lvError"></div>
+
+        <section class="lv-zim-home lv-hidden" id="lvZimStart"></section>
+
+        <div class="lv-zim-frame-wrap lv-hidden" id="lvZimFrameWrap">
+          <iframe id="lvZimFrame" class="lv-zim-frame" title="Статья из ZIM-архива" sandbox="allow-scripts allow-forms allow-popups allow-downloads"></iframe>
+        </div>
+
+        <div class="lv-doc-scroll lv-hidden" id="lvDocScroll">
+          <article class="lv-paper" id="lvDocPaper"></article>
+          <footer class="lv-doc-footer" id="lvDocFooter"></footer>
+        </div>
+
+        <div class="lv-original-wrap lv-hidden" id="lvOriginalWrap">
+          <iframe id="lvOriginalFrame" class="lv-original-frame" title="Оригинал документа"></iframe>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/library-viewer.js"></script>
+</body>
+</html>

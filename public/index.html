@@ -1,0 +1,1991 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f4f7">
+<title>&#8203;</title>
+<script>
+/* Акцентный цвет из настроек применяется до отрисовки, чтобы не было вспышки стандартного синего */
+(function () {
+  try {
+    var c = localStorage.getItem('ferst.uiAccent') || '';
+    if (!/^#[0-9a-f]{6}$/i.test(c)) return;
+    var n = parseInt(c.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    var s = document.documentElement.style;
+    s.setProperty('--accent', c.toLowerCase());
+    s.setProperty('--accent-rgb', r + ', ' + g + ', ' + b);
+    s.setProperty('--accent-soft', 'rgba(' + r + ', ' + g + ', ' + b + ', .12)');
+    s.setProperty('--accent-light', '#' + [r, g, b].map(function (v) { return ('0' + Math.round(v + (255 - v) * 0.24).toString(16)).slice(-2); }).join(''));
+  } catch (e) { /* localStorage недоступен */ }
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230071e3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/winbox.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ======= Dock-полоска (Electron/режим dock): перетаскивание + разворот чата ======= -->
+  <div class="dock-strip" id="dockStrip" title="Клик — развернуть чат · тяни — переместить панель">
+    <button class="dock-menu-btn" id="btnDockMenu" type="button" title="Меню окна" aria-label="Меню окна" aria-haspopup="menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+    </button>
+    <span class="strip-dot" id="stripDot"></span>
+    <span class="dock-grip"></span>
+    <button class="context-pill dock-context" id="btnContextDock" type="button" title="Контекст: — · нажми для статистики" aria-label="Статистика контекста и генерации">
+      <span class="ctx-ring" id="ctxRingDock" aria-hidden="true"></span>
+      <span class="ctx-pct" id="ctxPctDock">0%</span>
+    </button>
+  </div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo" title="INFINITY-AGENT"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg></div>
+      <div class="brand-profile" id="profileBox" title="Профиль — отдельный агент со своей памятью и настройками">
+        <button class="profile-trigger" id="btnProfileMenu" type="button" title="Текущий профиль — нажми, чтобы открыть меню профилей" aria-label="Текущий профиль" aria-haspopup="menu" aria-expanded="false" aria-controls="profileMenu">
+          <svg class="profile-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="profile-name" id="profileCurrentName">Основной</span>
+          <svg class="profile-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="profile-menu hidden" id="profileMenu" role="menu" aria-label="Профили">
+          <div class="pm-label">Профили</div>
+          <div class="pm-list" id="profileMenuList" role="group"></div>
+          <div class="pm-sep"></div>
+          <button class="pm-item pm-action" id="btnProfileAdd" type="button" role="menuitem">
+            <span class="pm-action-ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            <span class="pm-name">Новый профиль</span>
+          </button>
+          <button class="pm-item pm-action" id="btnProfileRename" type="button" role="menuitem">
+            <span class="pm-action-ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+            <span class="pm-name">Переименовать профиль</span>
+          </button>
+          <button class="pm-item pm-action pm-danger" id="btnProfileDelete" type="button" role="menuitem">
+            <span class="pm-action-ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
+            <span class="pm-name">Удалить профиль</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <button class="new-chat" id="btnNewChat" type="button" title="Новая сессия (новый чат)">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span data-i18n="newSession">Новая сессия</span>
+    </button>
+
+    <div class="sidebar-search">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+      <input type="text" id="sidebarSessionsSearch" placeholder="Поиск по сессиям…" autocomplete="off" spellcheck="false" aria-label="Поиск по сессиям" data-i18n-placeholder="searchSessions" data-i18n-aria="searchSessionsAria">
+      <button class="search-clear hidden" id="sidebarSessionsSearchClear" type="button" title="Очистить поиск" aria-label="Очистить поиск"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+
+    <div class="sidebar-sessions-head">
+      <div class="sidebar-label" data-i18n="sessionsLabel">Сессии</div>
+      <div class="sidebar-head-actions">
+        <button class="sidebar-tool-btn" id="btnGroupByWorkspace" type="button" title="Группировать сессии по рабочей папке" aria-label="Группировать сессии по одной рабочей папке" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+        </button>
+        <button class="sidebar-tool-btn" id="btnNewSessionFolder" type="button" title="Создать папку сессий" aria-label="Создать папку сессий">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14h6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="sessions" id="sessionList"><div class="sessions-empty" data-i18n="noSessions">Пока нет сессий</div></div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <main class="main">
+    <header class="topbar" id="topbar">
+      <button class="icon-btn topbar-winmenu" id="btnWinMenuTop" type="button" title="Меню окна" aria-label="Меню окна" aria-haspopup="menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
+      <button class="icon-btn burger" id="btnBurger" type="button" title="Свернуть или показать сайдбар" aria-label="Свернуть или показать сайдбар" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <div class="topbar-title" id="chatTitle">Новый чат</div>
+
+      <div class="topbar-nav" id="topbarNav" role="toolbar" aria-label="Разделы INFINITY-AGENT">
+        <button class="topbar-nav-btn" id="btnMemory" type="button" title="Память" aria-label="Память">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+          <em id="memStats" class="hidden"></em>
+        </button>
+        <button class="topbar-nav-btn" id="btnLibrary" type="button" title="Библиотека — база знаний" aria-label="Библиотека">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <em id="libStats" class="hidden"></em>
+        </button>
+        <button class="topbar-nav-btn" id="btnEvolution" type="button" title="Эволюция" aria-label="Эволюция">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <em id="evoStats" class="hidden"></em>
+          <i class="pulse-dot hidden" id="evoBadge"></i>
+        </button>
+        <button class="topbar-nav-btn" id="btnCron" type="button" title="Cron-задачи" aria-label="Cron-задачи">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <em id="cronStats" class="hidden"></em>
+        </button>
+        <button class="topbar-nav-btn" id="btnProcesses" type="button" title="Процессы" aria-label="Процессы">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 11 2-2-2-2"/><path d="M13 13h4"/></svg>
+          <em id="procStats" class="hidden"></em>
+        </button>
+        <button class="topbar-nav-btn" id="btnTasks" type="button" title="Очередь задач" aria-label="Очередь задач">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <em id="taskStats" class="hidden"></em>
+        </button>
+        <button class="topbar-nav-btn" id="btnTools" type="button" title="Инструменты" aria-label="Инструменты">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <em id="toolStats" class="hidden"></em>
+        </button>
+        <button class="topbar-nav-btn" id="btnSettings" type="button" title="Настройки" aria-label="Настройки">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+
+      <button class="topbar-mini" id="btnMiniappsTop" type="button" title="Мини-приложения, созданные агентом" aria-label="Мини-приложения">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7.5" height="7.5" rx="2"/>
+          <rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/>
+          <rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/>
+          <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>
+        </svg>
+        <em class="mini-count hidden" id="miniappsCount"></em>
+      </button>
+      <button class="icon-btn topbar-browser" id="btnBrowserTop" type="button" title="Браузер агента" aria-label="Браузер агента">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      </button>
+      <button class="topbar-ws" id="btnSessionWs" title="Рабочая папка этой сессии">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+        <span id="sessionWsLabel">папка</span>
+      </button>
+      <button class="context-pill" id="btnContextTop" type="button" title="Контекст: — · нажми для статистики" aria-label="Статистика контекста и генерации">
+        <span class="ctx-ring" id="ctxRingTop" aria-hidden="true"></span>
+        <span class="ctx-pct" id="ctxPctTop">0%</span>
+      </button>
+      <button class="status-pill" id="statusPill" title="Статус движка">
+        <span class="dot" id="statusDot"></span>
+        <span class="txt" id="statusTxt">подключение…</span>
+      </button>
+      <button class="icon-btn topbar-more" id="btnMoreTop" type="button" title="Ещё: боты и плагины" aria-label="Ещё: боты и плагины" aria-haspopup="menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
+    </header>
+
+    <!-- ======= Dock запущенных мини-приложений (виджеты и окна WinBox): над чатом ======= -->
+    <div class="app-dock hidden" id="appDock" role="toolbar" aria-label="Запущенные мини-приложения"></div>
+
+    <button class="subagent-fab hidden" id="subagentFab" type="button" title="Суб-агенты, запущенные агентом">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Суб-агенты</span><em id="subagentCount">0</em>
+      <i class="subagent-pulse hidden" id="subagentPulse"></i>
+    </button>
+
+    <div class="chat" id="chat">
+      <div class="empty" id="emptyState">
+        <div class="empty-logo"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg></div>
+        <h1 data-i18n="emptyTitle">Чем помочь?</h1>
+        <p><span data-i18n="emptyText1">Агент с инструментами, рассуждениями, памятью SQLite/HRR, ботами и плагинами.</span><br><span data-i18n="emptyText2">Подключается к локальному или облачному движку (OpenAI-совместимый API).</span></p>
+        <div class="chips">
+          <button class="chip" data-prompt="Что ты умеешь? Расскажи кратко о своих инструментах и памяти."><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Что ты умеешь?</button>
+          <button class="chip" data-prompt="Создай себе простой пример инструмента (например, конвертер температур) и покажи, как он работает."><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg>Создай инструмент</button>
+          <button class="chip" data-prompt="Запомни в долговременную память: мы знакомы сегодня."><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>Запомни факт</button>
+          <button class="chip" data-prompt="Посчитай в терминале: 1234 * 5678 + 99"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg>Команда в терминал</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="slash-menu hidden" id="slashMenu" role="listbox" aria-label="Слэш-команды"></div>
+      <div class="goal-bar hidden" id="goalBar"></div>
+      <div class="plan-bar hidden" id="planBar"></div>
+      <div class="todo-bar hidden" id="todoBar"></div>
+      <div class="queue-panel hidden" id="queuePanel">
+        <div class="queue-panel-head">
+          <span class="queue-panel-title"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>Очередь <em id="queueCount"></em></span>
+          <span class="queue-panel-hint" id="queuePanelHint">После ответа — по порядку</span>
+        </div>
+        <div class="queue-list queue-list-inline" id="queueInlineList"></div>
+      </div>
+      <div class="dock-icons" id="dockIcons">
+        <button class="dock-ic" data-act="new" title="Новый чат" aria-label="Новый чат"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="dock-ic" data-act="history" title="История чатов" aria-label="История чатов"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></button>
+        <button class="dock-ic" data-act="library" title="Библиотека — база знаний" aria-label="Библиотека"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></button>
+        <button class="dock-ic" data-act="memory" title="Память" aria-label="Память"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg></button>
+        <button class="dock-ic" data-act="cron" title="Cron-задачи" aria-label="Cron"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></button>
+        <button class="dock-ic" data-act="processes" title="Процессы" aria-label="Процессы"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 11 2-2-2-2"/><path d="M13 13h4"/></svg></button>
+        <button class="dock-ic dock-miniapps" data-act="miniapps" title="Мини-приложения, созданные агентом" aria-label="Мини-приложения">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7.5" height="7.5" rx="2"/>
+            <rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/>
+            <rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/>
+            <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>
+          </svg>
+          <em class="dock-badge hidden" id="miniappsCountDock"></em>
+        </button>
+        <button class="dock-ic" data-act="browser" title="Панель браузера" aria-label="Браузер"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button>
+        <button class="dock-ic" data-act="sessionws" title="Рабочая папка этой сессии" aria-label="Рабочая папка сессии"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m14 13 2 2-2 2"/><path d="M9 15h7"/></svg></button>
+        <button class="dock-ic" data-act="settings" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        <button class="dock-ic" id="btnMoreDock" data-act="more" type="button" title="Ещё: боты и плагины" aria-label="Ещё: боты и плагины" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+      </div>
+      <div class="attach-tray hidden" id="attachTray"></div>
+      <div class="voice-agent-bar hidden" id="voiceAgentBar" role="status" aria-live="polite">
+        <span class="voice-agent-dot" id="voiceAgentDot"></span>
+        <span class="voice-agent-text" id="voiceAgentStatus">Голосовой ассистент</span>
+        <button class="voice-agent-btn" id="btnVoiceAgentStop" type="button" title="Остановить ответ и озвучивание">Стоп</button>
+        <button class="voice-agent-btn voice-agent-off" id="btnVoiceAgentOff" type="button" title="Выключить голосового ассистента">Выкл</button>
+      </div>
+      <div class="composer-inner">
+        <button class="bot-chip" id="botChip" type="button" title="Прикрепить бота к чату" aria-label="Бот для этого чата">
+          <span class="bot-avatar bot-avatar-none"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="bot-chip-name">Бот</span>
+        </button>
+        <button class="attach-btn" id="btnAttach" title="Прикрепить файл или вставить из буфера обмена (Ctrl+V)" aria-label="Прикрепить файл">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <input type="file" id="fileInput" multiple hidden>
+        <button class="attach-btn" id="btnScreenshotRegion" type="button" title="Выделить область экрана и прикрепить скриншот к сообщению" aria-label="Скриншот области экрана">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1.5"/></svg>
+        </button>
+        <button class="mic-btn hidden" id="btnMic" title="Голосовой ввод (микрофон)" aria-label="Голосовой ввод">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+        </button>
+        <button class="mic-btn voice-wake-btn hidden" id="btnVoiceWake" type="button" title="Голосовой ассистент" aria-label="Голосовой ассистент" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/><path d="M5.5 5.5c-1.8 2-1.8 11 0 13"/><path d="M18.5 5.5c1.8 2 1.8 11 0 13"/></svg>
+          <span class="voice-wake-dot" aria-hidden="true"></span>
+        </button>
+        <textarea id="input" rows="1" placeholder="Напиши сообщение…  (/ — команды · Enter — отправить, Shift+Enter — новая строка)"></textarea>
+        <button class="attach-btn mode-btn" id="btnComposerMenu" type="button" title="Режим и уровень мышления" aria-label="Режим и уровень мышления" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="17" r="2"/></svg>
+          <span class="mode-btn-text" id="composerModeText">Билд</span>
+        </button>
+        <button class="send-btn" id="btnSend" type="button" title="Отправить" aria-label="Отправить"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        <button class="stop-btn hidden" id="btnStop" type="button" title="Остановить" aria-label="Остановить"><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg></button>
+      </div>
+      <div class="composer-hint" id="hint" data-i18n="composerHint">INFINITY-AGENT может рассуждать, вызывать инструменты и писать в память</div>
+      <div class="composer-mode-menu hidden" id="composerModeMenu" role="menu" aria-label="Режим и уровень мышления">
+        <div class="cmm-section">
+          <div class="cmm-label">Режим работы</div>
+          <div class="cmm-modes">
+            <button class="cmm-mode active" type="button" role="menuitemradio" aria-checked="true" data-mode-choice="build">
+              <span class="cmm-mode-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+              <span class="cmm-mode-text"><b>Билд</b><em>Редактирование и инструменты</em></span>
+              <span class="cmm-check" aria-hidden="true"></span>
+            </button>
+            <button class="cmm-mode" type="button" role="menuitemradio" aria-checked="false" data-mode-choice="plan">
+              <span class="cmm-mode-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="2.6"/></svg></span>
+              <span class="cmm-mode-text"><b>План</b><em>Только чтение и анализ</em></span>
+              <span class="cmm-check" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+        <div class="cmm-section">
+          <div class="cmm-label">Уровень мышления модели</div>
+          <div class="cmm-efforts" id="composerEffortChoices" role="radiogroup" aria-label="Уровень мышления модели">
+            <button class="cmm-effort" type="button" role="radio" aria-checked="false" data-effort-choice="auto" title="auto — не передавать параметр">auto</button>
+            <button class="cmm-effort" type="button" role="radio" aria-checked="false" data-effort-choice="none" title="none — без рассуждений">none</button>
+            <button class="cmm-effort" type="button" role="radio" aria-checked="false" data-effort-choice="low" title="low — быстро">low</button>
+            <button class="cmm-effort active" type="button" role="radio" aria-checked="true" data-effort-choice="high" title="high — баланс">high</button>
+            <button class="cmm-effort" type="button" role="radio" aria-checked="false" data-effort-choice="xhigh" title="xhigh — максимально глубоко">xhigh</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="subagent-view hidden" id="subagentView">
+      <div class="subagent-view-head">
+        <button class="btn subagent-back" id="btnSubagentBack" type="button">← Назад</button>
+        <div class="subagent-view-title-wrap">
+          <b id="subagentViewTitle">Суб-агент</b>
+          <span id="subagentViewMeta"></span>
+        </div>
+        <span class="subagent-status running" id="subagentViewStatus">работает</span>
+        <button class="btn subagent-stop-btn hidden" id="btnSubagentStop" type="button" title="Остановить суб-агента">Остановить</button>
+        <span class="subagent-view-time sub-elapsed" id="subagentViewTime" data-start="0" data-end="0" data-running="0">00:00</span>
+      </div>
+      <div class="subagent-goal" id="subagentViewGoal"></div>
+      <div class="chat subagent-view-body" id="subagentViewBody">
+        <div class="chat-inner" id="subagentViewInner"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ======= Браузерная панель агента (справа от чата, как у OpenCode) ======= -->
+  <div class="browser-dock" id="browserDock">
+    <div class="browser-resize" id="browserResize" role="separator" aria-orientation="vertical" aria-label="Изменить ширину панели браузера" tabindex="0" title="Потяни, чтобы изменить ширину панели · двойной клик — сброс"></div>
+    <div class="browser-tabs" id="browserTabs">
+      <div class="browser-tabs-list" id="browserTabsList"></div>
+      <button class="icon-btn browser-tool-btn" id="btnBrowserTree" type="button" title="Дерево папок и файлов" aria-label="Дерево файлов"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M8 13h4M8 17h6"/></svg></button>
+      <button class="icon-btn browser-tool-btn" id="btnBrowserGit" type="button" title="Git: ветки, граф и изменения" aria-label="Git"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="4.5" r="2"/><circle cx="6" cy="19.5" r="2"/><circle cx="18" cy="7.5" r="2"/><path d="M6 6.5v11"/><path d="M18 9.5c0 4.5-12 2.5-12 8"/></svg></button>
+      <button class="icon-btn browser-tool-btn" id="btnBrowserNotes" type="button" title="Заметки — встроенный редактор" aria-label="Заметки"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3z"/><path d="M15 3v6h6M8 13h8M8 17h5"/></svg></button>
+      <button class="icon-btn browser-tool-btn" id="btnBrowserBooks" type="button" title="Книги — встроенная читалка" aria-label="Книги"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg></button>
+      <button class="icon-btn browser-tool-btn" id="btnBrowserCode" type="button" title="Редактор кода (Monaco)" aria-label="Редактор кода"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 4-3 16"/></svg></button>
+<button class="icon-btn browser-newtab" id="btnBrowserNewTab" title="Новая вкладка" aria-label="Новая вкладка"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div class="browser-head">
+      <button class="icon-btn browser-nav" id="btnBrowserBack" type="button" title="Назад" aria-label="Назад"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+      <button class="icon-btn browser-nav" id="btnBrowserFwd" type="button" title="Вперёд" aria-label="Вперёд"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+      <button class="icon-btn browser-nav" id="btnBrowserReload" type="button" title="Обновить" aria-label="Обновить"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <span class="browser-title" id="browserTitle">Браузер</span>
+      <input class="browser-addr" id="browserAddr" type="text" placeholder="Введи адрес сайта…" spellcheck="false" autocomplete="off">
+      <button class="icon-btn browser-go" id="btnBrowserGo" title="Перейти" aria-label="Перейти"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+      <button class="icon-btn browser-full-btn" id="btnBrowserFull" title="Развернуть на весь экран" aria-label="Развернуть на весь экран">
+        <svg class="ic-max" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        <svg class="ic-min" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
+      </button>
+      <button class="icon-btn" id="btnBrowserExternal" title="Открыть вне панели" aria-label="Открыть вне панели"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg></button>
+      <button class="icon-btn" id="btnBrowserMinimize" title="Свернуть панель (страницы продолжат работать)" aria-label="Свернуть панель браузера"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 12h8"/></svg></button>
+      <button class="icon-btn" id="btnBrowserClose" title="Закрыть панель и остановить страницы" aria-label="Закрыть панель"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="browser-html-bar hidden" id="browserHtmlBar">
+      <span class="bhb-label"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span id="browserHtmlLabel">HTML-страница</span></span>
+      <div class="bhb-switch" role="tablist" aria-label="Где открыть HTML-файл">
+        <button class="bhb-btn active" type="button" role="tab" aria-selected="true" data-html-view="browser">Браузер</button>
+        <button class="bhb-btn" type="button" role="tab" aria-selected="false" data-html-view="editor">Редактор</button>
+      </div>
+    </div>
+    <div class="browser-body" id="browserBody">
+      <div class="browser-blank hidden" id="browserBlank">
+        <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <b>Введи адрес сайта</b>
+        <span>или попроси агента открыть страницу или файл — вкладка появится здесь</span>
+      </div>
+      <aside class="browser-tree hidden" id="browserTree">
+        <div class="btr-head">
+          <span class="btr-root" id="browserTreeRoot" title="Рабочая папка">Файлы</span>
+          <span class="btr-actions">
+            <button class="icon-btn btr-btn" id="btnTreeRefresh" type="button" title="Обновить дерево" aria-label="Обновить дерево"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+            <button class="icon-btn btr-btn" id="btnTreeClose" type="button" title="Скрыть дерево" aria-label="Скрыть дерево"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          </span>
+        </div>
+        <div class="btr-body" id="browserTreeBody"></div>
+      </aside>
+      <div class="browser-md hidden" id="browserMd">
+        <div class="bmd-head">
+          <span class="bmd-path" id="bmdPath"></span>
+          <span class="bmd-actions">
+            <button class="bmd-btn" id="btnMdSource" type="button" title="Показать исходный текст / предпросмотр">Исходник</button>
+            <button class="bmd-btn" id="btnMdRefresh" type="button" title="Перечитать файл" aria-label="Обновить"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+          </span>
+        </div>
+        <article class="md preview-md" id="browserMdBody"></article>
+        <pre class="browser-md-source hidden" id="browserMdSource"></pre>
+      </div>
+      <div class="browser-git hidden" id="browserGit">
+        <div class="git-top" id="gitTop"></div>
+        <div class="git-branches" id="gitBranches"></div>
+        <div class="git-layout">
+          <section class="git-left">
+            <div id="gitChanges"></div>
+            <div class="git-left-head"><span>История коммитов</span><em id="gitCommitCount"></em></div>
+            <div class="git-commits" id="gitCommits"></div>
+          </section>
+          <section class="git-detail" id="gitDetail"></section>
+        </div>
+      </div>
+      <div class="browser-code hidden" id="browserCode">
+        <div class="code-bar">
+          <span class="code-path" id="codePath" title="">Редактор кода</span>
+          <span class="code-actions">
+            <button class="bmd-btn code-btn primary" id="btnCodeSave" type="button" title="Сохранить файл (Ctrl+S)" aria-label="Сохранить"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M7 3v6h9V3"/><path d="M8 21v-7h8v7"/></svg></button>
+            <button class="bmd-btn code-btn" id="btnCodeReload" type="button" title="Перечитать файл с диска" aria-label="Обновить"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+            <button class="bmd-btn code-btn" id="btnCodeFormat" type="button" title="Форматировать документ (Shift+Alt+F)" aria-label="Форматировать"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m17 13 3 3-3 3"/></svg></button>
+            <button class="bmd-btn code-btn" id="btnCodeFind" type="button" title="Найти / заменить (Ctrl+F / Ctrl+H)" aria-label="Поиск"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+            <button class="bmd-btn code-btn" id="btnCodeDiagnostics" type="button" title="Диагностика LSP/статическая (INFINITY-AGENT)" aria-label="Диагностика"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9v5"/><circle cx="12" cy="17" r="0.8" fill="currentColor"/></svg></button>
+            <button class="bmd-btn code-btn" id="btnCodeOutline" type="button" title="Символы файла (Ctrl+Shift+O)" aria-label="Символы файла"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+            <button class="bmd-btn code-btn" id="btnCodeQuick" type="button" title="Быстро открыть файл (Ctrl+P)" aria-label="Быстро открыть файл"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><circle cx="10.5" cy="14.5" r="2.2"/><path d="m12.2 16.2 1.8 1.8"/></svg></button>
+            <button class="bmd-btn code-btn" id="btnCodeDiff" type="button" title="Сравнить с сохранённым файлом (Diff)" aria-label="Diff с сохранённым файлом"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="M6.5 9h2M15.5 15h2"/></svg></button>
+            <button class="bmd-btn code-btn" id="btnCodePalette" type="button" title="Команды редактора (F1 / Ctrl+Shift+P)" aria-label="Команды редактора">⌘</button>
+          </span>
+        </div>
+        <div class="code-editor-wrap">
+          <div id="codeEditor"></div>
+          <div id="codeDiffEditor"></div>
+          <div class="code-overlay hidden" id="codeOverlay"><div class="code-overlay-inner" id="codeOverlayText"></div></div>
+        </div>
+        <div class="code-status">
+          <span class="code-status-lang" id="codeLang">—</span>
+          <span class="code-status-pos" id="codePos">Стр 1, стлб 1</span>
+          <span class="code-status-diag" id="codeDiag"></span>
+          <span class="code-status-state" id="codeState"></span>
+        </div>
+        <div class="code-quick hidden" id="codeQuickOpen" role="dialog" aria-label="Быстрое открытие файла">
+          <div class="code-quick-panel">
+            <div class="code-quick-input-row">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="codeQuickInput" type="text" placeholder="Найти файл в рабочей папке…" autocomplete="off" spellcheck="false">
+              <span class="code-quick-hint">Enter — открыть · Esc — закрыть</span>
+            </div>
+            <div class="code-quick-list" id="codeQuickList"></div>
+            <div class="code-quick-foot" id="codeQuickFoot"></div>
+          </div>
+        </div>
+      </div>
+      <div class="browser-file hidden" id="browserFile"><pre id="browserFileText"></pre></div>
+    </div>
+    <div class="browser-note" id="browserNote">Если страница не отображается — сайт запрещает встраивание. Открой вне панели ↗</div>
+  </div>
+</div>
+
+<!-- Ручка изменения ширины dock-окна (только Electron) -->
+<div class="dock-resize" id="dockResize" title="Потяни, чтобы изменить ширину"></div>
+
+<div class="modal-backdrop hidden" id="sessionsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>История чатов</h2>
+      <button class="icon-btn modal-close" data-close="sessionsModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub">Выбери чат, чтобы переключиться. История сессий хранится локально в data/sessions.</div>
+    <div class="modal-body sessions-modal-body">
+      <div class="modal-search">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="text" id="sessionsSearch" placeholder="Поиск по названию и содержимому сессий…" autocomplete="off" spellcheck="false">
+        <button class="search-clear hidden" id="sessionsSearchClear" type="button" title="Очистить поиск" aria-label="Очистить поиск"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <button class="btn primary" id="btnHistoryNew">+ Новый чат</button>
+      <div id="sessionsList" class="sessions sessions-modal"><div class="sessions-empty" data-i18n="noSessions">Пока нет сессий</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="libraryModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h2>Библиотека — база знаний</h2>
+      <button class="icon-btn modal-close" data-close="libraryModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub">Загрузи книги и документы — агент ищет по ним через library_search и использует как базу знаний. Общий выключатель отключает библиотеку целиком, ползунок у файла — по отдельности.</div>
+    <div class="modal-body">
+      <div class="library-master" id="libMasterBox">
+        <label class="switch switch-lg" title="Общий выключатель библиотеки">
+          <input type="checkbox" id="libMasterToggle">
+          <span class="slider"></span>
+        </label>
+        <div class="library-master-text">
+          <b id="libMasterLabel">Библиотека включена</b>
+          <span id="libMasterInfo">Агент ищет по включённым файлам: автоподбор в промпте и инструмент library_search.</span>
+        </div>
+      </div>
+      <div class="library-bar">
+        <button class="btn primary" id="btnLibAdd" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:inline-block;vertical-align:-2px;margin-right:6px"><path d="M12 5v14M5 12h14"/></svg>Добавить файлы
+        </button>
+        <button class="btn" id="btnLibAddZim" type="button" title="Подключить офлайн-архив ZIM (Kiwix): в Electron — по локальному пути без копирования">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:6px"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Подключить ZIM
+        </button>
+        <input type="file" id="libFileInput" multiple hidden accept=".txt,.text,.md,.markdown,.csv,.tsv,.json,.log,.ini,.yml,.yaml,.html,.htm,.xhtml,.xml,.fb2,.rtf,.pdf,.epub,.docx,.doc,.odt,.mobi,.azw,.azw3,.prc,.pdb,.zip,.zim">
+        <input type="file" id="libZimInput" hidden accept=".zim">
+        <span class="library-progress" id="libProgress"></span>
+      </div>
+      <div class="library-hint">Форматы: TXT, MD, PDF, EPUB, FB2, DOCX/DOC (Word), ODT, RTF, MOBI/AZW/AZW3, HTML, XML, ZIP (fb2/txt внутри) и <b>ZIM</b> (офлайн-вики Kiwix; в Electron подключается по пути без копирования). Сканы без текстового слоя (DJVU/картинки) не поддерживаются.</div>
+      <div id="libraryList" class="library-list"><div class="sessions-empty">Загрузка…</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="settingsModal">
+  <div class="modal modal-settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="settings-shell">
+      <aside class="settings-side">
+        <div class="settings-side-head">
+          <span class="settings-side-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+          <div class="settings-side-title">
+            <h2 id="settingsTitle" data-i18n="settingsTitle">Настройки</h2>
+            <span id="settingsSideSub" data-i18n="settingsSideSub">INFINITY-AGENT · интерфейс и агент</span>
+          </div>
+        </div>
+        <nav class="settings-tabs" role="tablist" aria-label="Разделы настроек" id="settingsTabs">
+          <button class="settings-tab active" type="button" role="tab" data-stab="general" aria-selected="true" aria-controls="setPaneGeneral"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h7M15 18h5"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg></span><span class="stab-text" data-i18n="tabGeneral">Общие</span></button>
+          <button class="settings-tab" type="button" role="tab" data-stab="model" aria-selected="false" aria-controls="setPaneModel" tabindex="-1"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><span class="stab-text" data-i18n="tabModel">Модель</span></button>
+          <button class="settings-tab" type="button" role="tab" data-stab="chat" aria-selected="false" aria-controls="setPaneChat" tabindex="-1"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L4 20l1.2-4A8.5 8.5 0 1 1 21 11.5z"/></svg></span><span class="stab-text" data-i18n="tabChat">Чат</span></button>
+          <button class="settings-tab" type="button" role="tab" data-stab="voice" aria-selected="false" aria-controls="setPaneVoice" tabindex="-1"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span><span class="stab-text" data-i18n="tabVoice">Голос</span></button>
+          <button class="settings-tab" type="button" role="tab" data-stab="tools" aria-selected="false" aria-controls="setPaneTools" tabindex="-1"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><span class="stab-text" data-i18n="tabTools">Инструменты</span></button>
+          <button class="settings-tab" type="button" role="tab" data-stab="access" aria-selected="false" aria-controls="setPaneAccess" tabindex="-1"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="stab-text" data-i18n="tabAccess">Доступ</span></button>
+          <button class="settings-tab" type="button" role="tab" data-stab="curator" aria-selected="false" aria-controls="setPaneCurator" tabindex="-1"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg></span><span class="stab-text" data-i18n="tabCurator">Куратор</span></button>
+          <button class="settings-tab" type="button" role="tab" data-stab="hermes" aria-selected="false" aria-controls="setPaneHermes" tabindex="-1"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M7 8h10v3a5 5 0 0 1-10 0z"/><path d="M12 16v6"/></svg></span><span class="stab-text" data-i18n="tabHermes">Hermes</span></button>
+          <button class="settings-tab" type="button" role="tab" data-stab="advanced" aria-selected="false" aria-controls="setPaneAdvanced" tabindex="-1"><span class="stab-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/><circle cx="12" cy="12" r="3"/></svg></span><span class="stab-text" data-i18n="tabAdvanced">Возможности</span></button>
+        </nav>
+        <div class="settings-side-foot">
+          <b id="settingsSideProfile">Основной</b>
+          <span id="settingsSideVersion">INFINITY-AGENT</span>
+        </div>
+      </aside>
+      <section class="settings-main">
+        <div class="settings-main-head">
+          <div class="settings-main-title-wrap">
+            <h3 id="settingsPaneTitle">Общие</h3>
+            <span id="settingsPaneSub">Оформление, акцентные цвета, язык и основные параметры агента</span>
+          </div>
+          <button class="icon-btn modal-close" data-close="settingsModal" title="Закрыть" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="modal-body settings-body">
+          <div class="settings-pane" id="setPaneGeneral" data-pane="general" role="tabpanel">
+            <div class="settings-cards">
+              <section class="settings-card">
+                <div class="settings-card-head">
+                  <span class="settings-card-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H13a2 2 0 0 1 0-4h3a5 5 0 0 0 5-5c0-3-4-5-9-5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/></svg></span>
+                  <div><b data-i18n="generalAppearanceTitle">Оформление</b><span data-i18n="generalAppearanceSub">Тема интерфейса и акцентный цвет</span></div>
+                </div>
+                <div class="field">
+                  <span data-i18n="generalThemeLabel">Тема интерфейса</span>
+                  <div class="theme-choice" id="setThemeChoice" role="radiogroup" aria-label="Тема интерфейса">
+                    <button class="theme-option active" type="button" data-theme-choice="light" role="radio" aria-checked="true">
+                      <span class="theme-swatch theme-swatch-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                      <span class="theme-option-text"><b data-i18n="themeLight">Светлая</b><em data-i18n="themeLightHint">Чистая и дневная</em></span>
+                    </button>
+                    <button class="theme-option" type="button" data-theme-choice="dark" role="radio" aria-checked="false">
+                      <span class="theme-swatch theme-swatch-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+                      <span class="theme-option-text"><b data-i18n="themeDark">Тёмная</b><em data-i18n="themeDarkHint">Мягкая для глаз</em></span>
+                    </button>
+                  </div>
+                  <div class="field-note" id="setThemeNote" data-i18n="generalThemeNote">Тёмная тема использует плагин dark-theme и применяется после сохранения.</div>
+                </div>
+                <div class="field">
+                  <span data-i18n="generalAccentLabel">Акцентный цвет</span>
+                  <div class="accent-row">
+                    <div class="accent-swatches" id="setAccentSwatches" role="group" aria-label="Акцентные цвета"></div>
+                    <label class="accent-custom" title="Свой акцентный цвет">
+                      <input type="color" id="setAccentColor" value="#0071e3" aria-label="Свой акцентный цвет">
+                      <span class="accent-custom-label" data-i18n="generalAccentCustom">Свой</span>
+                    </label>
+                    <button class="btn accent-reset" id="btnAccentReset" type="button" data-i18n="generalAccentReset" title="Вернуть акцент по умолчанию">Сбросить</button>
+                  </div>
+                  <div class="accent-preview" aria-hidden="true">
+                    <span class="accent-preview-btn" data-i18n="generalAccentPreviewBtn">Кнопка</span>
+                    <span class="accent-preview-badge" data-i18n="generalAccentPreviewBadge">Акцент</span>
+                    <span class="accent-preview-link" data-i18n="generalAccentPreviewLink">Ссылка</span>
+                    <span class="accent-preview-value" id="setAccentValue">#0071e3</span>
+                  </div>
+                  <div class="field-note" data-i18n="generalAccentNote">Цвет применяется к кнопкам, ссылкам, фокусу, индикаторам и другим акцентным элементам. Предпросмотр — сразу, сохранение — по кнопке «Сохранить».</div>
+                </div>
+              </section>
+
+              <section class="settings-card">
+                <div class="settings-card-head">
+                  <span class="settings-card-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+                  <div><b data-i18n="generalLanguageTitle">Язык</b><span data-i18n="generalLanguageSub">Интерфейс и ответы агента</span></div>
+                </div>
+                <label class="field"><span data-i18n="generalUiLangLabel">Язык интерфейса</span>
+                  <select id="setUiLang">
+                    <option value="ru" data-i18n="langRu">Русский</option>
+                    <option value="en" data-i18n="langEn">English</option>
+                  </select>
+                </label>
+                <div class="field-note" data-i18n="generalUiLangNote">Перевод основных элементов интерфейса и настроек; применяется после сохранения.</div>
+                <label class="field"><span data-i18n="generalAgentLangLabel">Язык ответов агента</span>
+                  <select id="setAgentLang">
+                    <option value="auto" data-i18n="agentLangAuto">Как в интерфейсе</option>
+                    <option value="ru" data-i18n="agentLangRu">Русский</option>
+                    <option value="en" data-i18n="agentLangEn">English</option>
+                  </select>
+                </label>
+                <div class="field-note" data-i18n="generalAgentLangNote">Агент будет отвечать на выбранном языке, если пользователь явно не попросит другой.</div>
+              </section>
+
+              <section class="settings-card">
+                <div class="settings-card-head">
+                  <span class="settings-card-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg></span>
+                  <div><b data-i18n="generalAgentTitle">Агент</b><span data-i18n="generalAgentSub">Основные параметры генерации</span></div>
+                </div>
+                <label class="field"><span data-i18n="generalTemperatureLabel">Температура (0 — точно, 1 — креативно)</span>
+                  <input type="number" id="setTemperature" min="0" max="2" step="0.1" placeholder="0.7">
+                </label>
+                <div class="field-note" data-i18n="generalTemperatureNote">Влияет на вариативность ответов: 0 — строго и предсказуемо, 0.7 — баланс, 1+ — больше творчества.</div>
+                <div class="field">
+                  <span data-i18n="generalEffortLabel">Усилие размышления</span>
+                  <div class="effort-choice" id="setEffortChoice" role="radiogroup" aria-label="Усилие размышления">
+                    <button class="effort-option" type="button" role="radio" aria-checked="false" data-effort-choice="auto"><b>auto</b><em data-i18n="effortAutoHint">не передавать</em></button>
+                    <button class="effort-option" type="button" role="radio" aria-checked="false" data-effort-choice="none"><b>none</b><em data-i18n="effortNoneHint">без рассуждений</em></button>
+                    <button class="effort-option" type="button" role="radio" aria-checked="false" data-effort-choice="low"><b>low</b><em data-i18n="effortLowHint">быстро</em></button>
+                    <button class="effort-option active" type="button" role="radio" aria-checked="true" data-effort-choice="high"><b>high</b><em data-i18n="effortHighHint">баланс</em></button>
+                    <button class="effort-option" type="button" role="radio" aria-checked="false" data-effort-choice="xhigh"><b>xhigh</b><em data-i18n="effortXHighHint">глубоко</em></button>
+                  </div>
+                  <div class="field-note" data-i18n="generalEffortNote">auto — не передавать параметр движку; none — без рассуждений; low — быстро; high — баланс; xhigh — максимально глубоко.</div>
+                </div>
+                <label class="field"><span data-i18n="generalMaxStepsLabel">Лимит шагов с инструментами (0 — без лимита)</span><input type="number" id="setMaxSteps" min="0" max="10000" step="5" placeholder="0 — без лимита"></label>
+                <div class="field-note" data-i18n="generalMaxStepsNote">0 — без лимита, как в OpenCode: агент не остановится на счётчике шагов. Защита от зацикливания работает отдельно — если один и тот же вызов повторяется 8 раз, агент остановится. Можно задать свой предел, например 200.</div>
+              </section>
+            </div>
+          </div>
+
+          <div class="settings-pane hidden" id="setPaneModel" data-pane="model" role="tabpanel">
+        <div class="field-note">Профиль: <b id="setPaneProfileName">—</b>. Список сохранённых моделей общий для всех профилей, а активная модель — своя у каждого профиля.</div>
+        <div class="opencode-entry">
+          <div class="opencode-entry-main">
+            <b>OpenCode</b>
+            <span class="field-note" id="opencodeHint">Провайдеры, ключи и модели из OpenCode — подключение в один клик.</span>
+          </div>
+          <button class="btn" id="btnOpenCode" type="button">Модели OpenCode…</button>
+        </div>
+        <div class="settings-section-title">Сохранённые модели</div>
+        <div id="modelsList" class="models-list"><div class="sessions-empty">Загрузка…</div></div>
+        <div class="ws-row">
+          <button class="btn primary" id="btnModelAdd" type="button">+ Добавить модель</button>
+          <span class="field-note" id="modelsInfo">Изменения в списке моделей применяются сразу.</span>
+        </div>
+        <div id="modelEditor" class="model-editor hidden">
+          <div class="settings-section-title" id="modelEditorTitle">Новая модель</div>
+          <div class="field-note hidden" id="mSourceNote"></div>
+          <label class="field"><span>Название (как показывать в списке)</span>
+            <input type="text" id="mName" maxlength="60" placeholder="Например: Локальная Qwen, DeepSeek API" autocomplete="off">
+          </label>
+          <label class="field"><span>Тип модели</span>
+            <select id="mType">
+              <option value="local">Локальная модель — свой движок на этом ПК</option>
+              <option value="cloud">Облачная модель — API по интернету</option>
+            </select>
+          </label>
+          <div class="field-note" id="mTypeHint"></div>
+          <label class="field"><span>Протокол API</span>
+            <select id="mProtocol">
+              <option value="openai">OpenAI-совместимый (Chat Completions)</option>
+              <option value="anthropic">Anthropic native (Messages API)</option>
+              <option value="responses">OpenAI Responses / Codex (Responses API)</option>
+            </select>
+          </label>
+          <div class="field-note" id="mProtocolHint"></div>
+          <div class="setting-toggle-row" style="padding:0">
+            <div class="setting-toggle-text">
+              <b>Кэширование промпта (prompt caching)</b>
+              <span>Anthropic: cache_control на системном промпте, инструментах и последнем сообщении пользователя. OpenAI/Responses: стабильный prompt_cache_key для повторного использования кэша.</span>
+            </div>
+            <label class="switch" title="Кэширование промпта"><input type="checkbox" id="mPromptCaching"><span class="slider"></span></label>
+          </div>
+          <label class="field"><span id="mBaseLabel">Адрес API (OpenAI-совместимый)</span>
+            <input type="text" id="mBaseUrl" placeholder="http://localhost:8080" spellcheck="false" autocomplete="off">
+          </label>
+          <label class="field"><span>Модель</span>
+            <input type="text" id="mModel" list="mModelList" placeholder="Авто — первая из /v1/models, или имя модели" spellcheck="false" autocomplete="off">
+            <datalist id="mModelList"></datalist>
+          </label>
+          <label class="field"><span>Токен / API-ключ</span>
+            <div class="ws-row">
+              <input type="password" id="mApiKey" placeholder="Если движок требует токен — вставь сюда" spellcheck="false" autocomplete="off">
+              <button class="btn" id="btnMToggleKey" type="button">Показать</button>
+              <button class="btn hidden" id="btnMClearKey" type="button" title="Удалить сохранённый ключ этой модели при сохранении">Очистить</button>
+            </div>
+          </label>
+          <div class="field-note" id="mKeyHint">Ключ хранится локально в data/models.json и отправляется как Authorization: Bearer … только на адрес API этой модели. Наружу ключ не возвращается: оставь поле пустым, чтобы не менять сохранённый ключ; «Очистить» — удалить ключ; новый текст в поле — заменить.</div>
+          <div class="ws-row">
+            <button class="btn" id="btnMTest" type="button">Проверить подключение</button>
+            <button class="btn primary" id="btnMSave" type="button">Сохранить модель</button>
+            <button class="btn" id="btnMCancel" type="button">Отмена</button>
+            <span class="field-note" id="mTestInfo"></span>
+          </div>
+        </div>
+        <div class="field-note settings-engine-info" id="setEngineInfo"></div>
+
+        <div class="settings-section-title" style="margin-top:20px">Модели для действий</div>
+        <div class="field-note">Каждое действие может использовать свою сохранённую модель (как «small_model» / модели субагентов в OpenCode и Claude Code). «Как основная» — активная модель профиля; настройка действует для текущего профиля.</div>
+        <div id="actionModelsList" class="action-models-list"></div>
+
+        <div class="settings-section-title">Резервные модели (fallback-цепочка)</div>
+        <div class="field-note">Если основная модель недоступна или вернула ошибку до начала ответа, агент автоматически попробует следующую модель из цепочки по порядку. Бюджет стоимости считается по ценам из раздела «Учёт токенов и стоимости».</div>
+        <div id="fallbackModelsList" class="action-models-list"></div>
+
+        <div class="settings-section-title">Бюджеты стоимости и дешёвая модель</div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Дневной лимит, $ (0 — без лимита)</span><input type="number" id="setBudgetDaily" min="0" step="0.01" placeholder="0"></label>
+          <label class="field ws-field-grow"><span>Лимит на сессию, $ (0 — без лимита)</span><input type="number" id="setBudgetSession" min="0" step="0.01" placeholder="0"></label>
+          <label class="field ws-field-grow"><span>Предупреждение, % лимита</span><input type="number" id="setBudgetWarn" min="10" max="100" step="1" placeholder="80"></label>
+        </div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Дешёвая модель для простых действий</span><select id="setBudgetCheap"><option value="">Не использовать</option></select></label>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text"><b>Автоматически переключать простые действия на дешёвую модель</b><span>Сжатие контекста, рефлексия, куратор, судья цели, ToolForge, liveChat, cron, фоновые процессы и assist; при приближении к бюджету — также чат и суб-агенты.</span></div>
+          <label class="switch" title="Автопереключение на дешёвую модель"><input type="checkbox" id="setBudgetAutoDowngrade"><span class="slider"></span></label>
+        </div>
+        <div class="field-note" id="budgetInfo"></div>
+      </div>
+
+      <div class="settings-pane hidden" id="setPaneChat" data-pane="chat" role="tabpanel">
+        <div class="settings-section-title">Отображение чата</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Скрыть размышления</b>
+            <span>Не показывать блоки «Размышление» в ответах агента и в просмотре суб-агентов. Сами рассуждения модели при этом не отключаются.</span>
+          </div>
+          <label class="switch" title="Скрыть размышления"><input type="checkbox" id="setHideReasoning"><span class="slider"></span></label>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Скрыть вызовы инструментов</b>
+            <span>Не показывать карточки инструментов (read_file, run_command, browser_* и др.) в чате — останется только текст ответа. Инструменты продолжают работать.</span>
+          </div>
+          <label class="switch" title="Скрыть вызовы инструментов"><input type="checkbox" id="setHideToolCalls"><span class="slider"></span></label>
+        </div>
+
+        <div class="settings-section-title">Визуализация ответов</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Визуализировать ответы (p5.js)</b>
+            <span>Агент сначала отвечает текстом, затем быстро создаёт красивую интерактивную анимацию из точек/частиц («песок») на p5.js и открывает её во встроенном браузере. Для больших тем — несколько визуализаций; создание может идти параллельно в суб-агенте.</span>
+          </div>
+          <label class="switch" title="Визуализация ответов (p5.js)"><input type="checkbox" id="setVisualizeAnswers"><span class="slider"></span></label>
+        </div>
+
+        <div class="settings-section-title">Память и голос</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Авторефлексия по памяти</b>
+            <span>После ответа агент в фоне анализирует диалог, извлекает структурированные факты (с версиями), саммари хода и важные заметки — с проверкой дублей и без секретов. Работает поверх SQLite FTS5 + HRR.</span>
+          </div>
+          <label class="switch" title="Авторефлексия по памяти"><input type="checkbox" id="setAutoReflect"><span class="slider"></span></label>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Улучшенная память (экспериментально)</b>
+            <span>Ранжирование воспоминаний по важности/доступности/свежести/доверию источника, дедупликация и MMR-разнообразие, бюджет контекста, жизненный цикл фактов (срок хранения/важность), консолидация и авто-темы, предупреждения о конфликтах фактов, handoff между сессиями, история фактов на дату (as_of) и обратная связь. Выключено — память работает как раньше (FTS5 + HRR + embeddings), существующие данные не меняются.</span>
+          </div>
+          <label class="switch" title="Улучшенная память (экспериментально)"><input type="checkbox" id="setMemoryExperimental"><span class="slider"></span></label>
+        </div>
+        <div class="ws-row">
+          <button class="btn" id="btnMemoryConsolidate" type="button">Консолидировать память</button>
+          <span class="field-note" id="memoryEnhancedInfo"></span>
+        </div>
+        <div class="voice-chat-link">
+          <div class="field-note">Голосовой ввод и вывод, движки распознавания и синтеза (Whisper, Silero, API), а также активация по фразе настраиваются на вкладке «Голос».</div>
+          <button class="btn" id="btnOpenVoiceTab" type="button">Настроить голос…</button>
+        </div>
+
+        <div class="settings-section-title">Живое общение</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Живое общение — агент сам начинает разговор</b>
+            <span>INFINITY-AGENT может по своей инициативе написать в чат (в последнюю активную сессию): продолжить тему, напомнить о задаче, поделиться мыслью. В авто-режиме сам решает, есть ли повод; в режиме «по расписанию» пишет каждый интервал. Можно выключить в любой момент.</span>
+          </div>
+          <label class="switch" title="Живое общение"><input type="checkbox" id="setLiveChatEnabled"><span class="slider"></span></label>
+        </div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Режим</span>
+            <select id="setLiveChatMode">
+              <option value="auto">Авто — решает сам</option>
+              <option value="fixed">По расписанию</option>
+            </select>
+          </label>
+          <label class="field livechat-freq-field"><span>Частота, минут</span>
+            <input type="number" id="setLiveChatFreq" min="5" max="1440" step="5" placeholder="60">
+          </label>
+        </div>
+        <div class="field-note">Частота: от 5 до 1440 минут. В авто-режиме — не чаще одного раза в интервал (агент сам решает, есть ли повод); в режиме «по расписанию» — сообщение раз в интервал. Пока идёт активный диалог (меньше 3 минут с последнего сообщения), агент не вмешивается. Инициатива использует память, время суток и характер.</div>
+        <div class="ws-row">
+          <button class="btn" id="btnLiveChatNow" type="button">Инициировать сейчас</button>
+          <span class="field-note" id="liveChatInfo"></span>
+        </div>
+
+        <div class="settings-section-title">Характер и стиль общения</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Характер — изучать пользователя и подстраивать стиль</b>
+            <span>Авторефлексия запоминает черты характера и манеры общения пользователя (тон, формальность, юмор, длину сообщений, сленг, эмодзи) как факты «Пользователь · стиль (…)» и подмешивает их в промпт — агент подстраивает стиль ответов. Отключи, если хочешь нейтральное общение.</span>
+          </div>
+          <label class="switch" title="Характер"><input type="checkbox" id="setPersonaEnabled"><span class="slider"></span></label>
+        </div>
+        <label class="field"><span>Характер INFINITY-AGENT (необязательно) — тон и манеры, которые должны быть у агента</span>
+          <input type="text" id="setPersonaCharacter" maxlength="1000" placeholder="Например: дружелюбный и спокойный, с лёгким юмором; без канцелярита; по делу" spellcheck="false" autocomplete="off">
+        </label>
+        <div class="field-note">Наблюдения о стиле пользователя появляются после ответов агента (нужна включённая «Авторефлексия по памяти») и видны в панели «Память» — факты с тегом «характер». Если поле характера пустое, используется базовый характер INFINITY-AGENT.</div>
+      </div>
+
+      <div class="settings-pane hidden" id="setPaneVoice" data-pane="voice" role="tabpanel">
+        <div class="settings-cards voice-cards">
+          <div class="field-note" id="voiceSupportInfo"></div>
+
+          <section class="settings-card" id="voiceCardStt">
+            <div class="settings-card-head">
+              <span class="settings-card-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>
+              <div><b>Распознавание речи (ввод)</b><span>STT: браузер, OpenAI-совместимый API, локальный Whisper или своя команда</span></div>
+            </div>
+            <div class="setting-toggle-row">
+              <div class="setting-toggle-text">
+                <b>Голосовой ввод</b>
+                <span>Кнопка микрофона в поле ввода. Нажмите — говорите — нажмите ещё раз (или сделайте паузу), чтобы вставить распознанный текст в сообщение.</span>
+              </div>
+              <label class="switch" title="Голосовой ввод"><input type="checkbox" id="setVoiceInput"><span class="slider"></span></label>
+            </div>
+            <label class="field"><span>Движок распознавания</span>
+              <select id="setVoiceSttEngine"></select>
+            </label>
+            <div class="field-note" id="voiceSttEngineInfo"></div>
+            <div class="voice-engine-fields" id="voiceSttFields"></div>
+            <div class="ws-row voice-engine-actions">
+              <button class="btn" id="btnVoiceSttTest" type="button">Проверить движок</button>
+              <button class="btn" id="btnVoiceSttAdd" type="button">+ Добавить движок</button>
+              <button class="btn" id="btnVoiceSttDelete" type="button">Удалить движок</button>
+            </div>
+            <div class="field-note voice-test-info" id="voiceSttTestInfo"></div>
+            <div class="voice-add-box hidden" id="voiceSttAddBox">
+              <label class="field"><span>Шаблон нового движка</span>
+                <select id="voiceSttPreset"></select>
+              </label>
+              <div class="field-note" id="voiceSttPresetHint"></div>
+              <div class="voice-preset-list" id="voiceSttPresetList" role="listbox" aria-label="Шаблоны движков распознавания"></div>
+              <div class="field-note voice-preset-fields-title hidden" id="voiceSttPresetFieldsTitle">Параметры шаблона (можно настроить до добавления движка):</div>
+              <div class="voice-engine-fields voice-preset-fields" id="voiceSttPresetFields"></div>
+              <div class="ws-row">
+                <input type="text" id="voiceSttNewName" maxlength="80" placeholder="Название движка" autocomplete="off">
+                <button class="btn primary" id="btnVoiceSttAddConfirm" type="button">Добавить</button>
+                <button class="btn" id="btnVoiceSttAddCancel" type="button">Отмена</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-card" id="voiceCardTts">
+            <div class="settings-card-head">
+              <span class="settings-card-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+              <div><b>Синтез речи (вывод)</b><span>TTS: голоса браузера, API, локальный Silero или своя команда</span></div>
+            </div>
+            <div class="setting-toggle-row">
+              <div class="setting-toggle-text">
+                <b>Голосовой вывод</b>
+                <span>Агент озвучивает ответы выбранным движком; у сообщений появляется кнопка «Озвучить». В режиме голосового ассистента ответы озвучиваются автоматически.</span>
+              </div>
+              <label class="switch" title="Голосовой вывод"><input type="checkbox" id="setVoiceOutput"><span class="slider"></span></label>
+            </div>
+            <label class="field"><span>Движок синтеза</span>
+              <select id="setVoiceTtsEngine"></select>
+            </label>
+            <div class="field-note" id="voiceTtsEngineInfo"></div>
+            <div class="voice-engine-fields" id="voiceTtsFields"></div>
+            <div class="voice-range-grid">
+              <label class="field"><span>Скорость речи: <b id="setVoiceRateVal">1.0×</b></span>
+                <input type="range" id="setVoiceRate" min="0.5" max="2" step="0.05" value="1">
+              </label>
+              <label class="field"><span>Громкость: <b id="setVoiceVolumeVal">100%</b></span>
+                <input type="range" id="setVoiceVolume" min="0" max="1" step="0.05" value="1">
+              </label>
+            </div>
+            <div class="ws-row voice-engine-actions">
+              <button class="btn" id="btnVoiceTtsTest" type="button">Проверить движок</button>
+              <button class="btn" id="btnVoiceTtsAdd" type="button">+ Добавить движок</button>
+              <button class="btn" id="btnVoiceTtsDelete" type="button">Удалить движок</button>
+            </div>
+            <div class="field-note voice-test-info" id="voiceTtsTestInfo"></div>
+            <div class="voice-add-box hidden" id="voiceTtsAddBox">
+              <label class="field"><span>Шаблон нового движка</span>
+                <select id="voiceTtsPreset"></select>
+              </label>
+              <div class="field-note" id="voiceTtsPresetHint"></div>
+              <div class="voice-preset-list" id="voiceTtsPresetList" role="listbox" aria-label="Шаблоны движков синтеза"></div>
+              <div class="field-note voice-preset-fields-title hidden" id="voiceTtsPresetFieldsTitle">Параметры шаблона (можно настроить до добавления движка):</div>
+              <div class="voice-engine-fields voice-preset-fields" id="voiceTtsPresetFields"></div>
+              <div class="ws-row">
+                <input type="text" id="voiceTtsNewName" maxlength="80" placeholder="Название движка" autocomplete="off">
+                <button class="btn primary" id="btnVoiceTtsAddConfirm" type="button">Добавить</button>
+                <button class="btn" id="btnVoiceTtsAddCancel" type="button">Отмена</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-card" id="voiceCardWake">
+            <div class="settings-card-head">
+              <span class="settings-card-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg></span>
+              <div><b>Активация по фразе — голосовой ассистент</b><span>Как умная колонка: фраза пробуждения → приветствие → диалог без фразы → стоп-слова</span></div>
+            </div>
+            <div class="setting-toggle-row">
+              <div class="setting-toggle-text">
+                <b>Слушать фразу активации</b>
+                <span>Агент постоянно слушает микрофон в фоне и ждёт фразу пробуждения. После неё отвечает приветствием и продолжает слушать без фразы активации заданное время. Кнопка с микрофоном и волнами в поле ввода включает/выключает прослушивание в любой момент.</span>
+              </div>
+              <label class="switch" title="Слушать фразу активации"><input type="checkbox" id="setVoiceWakeEnabled"><span class="slider"></span></label>
+            </div>
+            <label class="field"><span>Фразы активации (через запятую или с новой строки)</span>
+              <textarea id="setVoiceWakePhrases" rows="2" spellcheck="false" placeholder="Ферст привет, Привет Ферст"></textarea>
+            </label>
+            <div class="field-note">Можно указать несколько вариантов. Фраза распознаётся в начале реплики; всё, что сказано после неё в той же фразе (например, «Ферст привет, который час»), сразу считается командой.</div>
+            <label class="field"><span>Ответ на активацию (приветствие)</span>
+              <input type="text" id="setVoiceGreeting" maxlength="500" placeholder="Привет! Слушаю." spellcheck="false" autocomplete="off">
+            </label>
+            <div class="field-note">Озвучивается, когда произнесена только фраза активации. Оставьте поле пустым, чтобы активироваться без приветствия.</div>
+            <div class="voice-grid-2">
+              <label class="field"><span>Слушать без фразы после ответа, сек (0 — выкл.)</span>
+                <input type="number" id="setVoiceFollowUp" min="0" max="300" step="1" placeholder="15">
+              </label>
+              <label class="field"><span>Стоп-слова (через запятую)</span>
+                <input type="text" id="setVoiceStopPhrases" maxlength="1000" placeholder="стоп, хватит, замолчи, тише, выключись, пока" spellcheck="false" autocomplete="off">
+              </label>
+            </div>
+            <div class="field-note">Стоп-слова останавливают озвучивание и (если включено) генерацию ответа. Их можно произносить во время ответа агента — микрофон продолжает слушать.</div>
+            <div class="setting-toggle-row">
+              <div class="setting-toggle-text">
+                <b>Перебивать голосом</b>
+                <span>Во время ответа агента микрофон слушает стоп-слова и новую фразу активации. Скажите «стоп» — агент замолчит; скажите фразу активации — начнёт новый диалог. Эхо голоса агента гасится эхоподавлением браузера.</span>
+              </div>
+              <label class="switch" title="Перебивать голосом"><input type="checkbox" id="setVoiceBargeIn"><span class="slider"></span></label>
+            </div>
+            <div class="setting-toggle-row">
+              <div class="setting-toggle-text">
+                <b>Останавливать генерацию по стоп-слову</b>
+                <span>Если стоп-слово прозвучало, пока агент ещё думает или печатает ответ, текущий запрос прерывается. Выключено — стоп-слово только прекращает озвучивание уже готового ответа.</span>
+              </div>
+              <label class="switch" title="Останавливать генерацию по стоп-слову"><input type="checkbox" id="setVoiceAbortOnStop"><span class="slider"></span></label>
+            </div>
+            <div class="field-note" id="voiceWakeHint">Сценарий: «Ферст привет» → агент отвечает «Привет! Слушаю.» → вы задаёте вопрос без фразы активации → агент отвечает → в течение указанного времени можно продолжить диалог без фразы активации. Если ничего не говорить, агент вернётся в режим ожидания фразы. Для локального распознавания без интернета подключите Whisper (whisper.cpp / faster-whisper) или API.</div>
+          </section>
+        </div>
+      </div>
+
+      <div class="settings-pane hidden" id="setPaneTools" data-pane="tools" role="tabpanel">
+        <div class="settings-section-title">Рабочая папка по умолчанию</div>
+        <label class="field"><span>Папка для новых сессий</span>
+          <div class="ws-row">
+            <input type="text" id="setWorkspace" placeholder="Пусто — папка INFINITY-AGENT" spellcheck="false">
+            <button class="btn" id="btnSetWorkspacePick" type="button">Выбрать…</button>
+          </div>
+        </label>
+        <div class="field-note">Для конкретной сессии папку можно сменить кнопкой-папкой в верхней панели или в истории чатов.</div>
+
+        <div class="settings-section-title">Инструменты</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Автосоздание инструментов (ToolForge)</b>
+            <span>Если агент повторяет одну операцию, в фоне он сам создаст для неё инструмент в tools/ (JS/Python), проверит его и запишет в agent.md. Новый инструмент сразу доступен для вызова и остаётся в будущих сессиях.</span>
+          </div>
+          <label class="switch" title="Автосоздание инструментов"><input type="checkbox" id="setAutoTools"><span class="slider"></span></label>
+        </div>
+
+        <div class="settings-section-title">Память: семантический поиск (embeddings)</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Семантический поиск по памяти</b>
+            <span>Дополняет FTS5 + HRR поиском по смыслу через OpenAI-совместимый <code>/v1/embeddings</code> (если движок его поддерживает). Векторы хранятся в SQLite (data/memory.db). Если API недоступен или выключен — поиск работает как раньше.</span>
+          </div>
+          <label class="switch" title="Семантический поиск"><input type="checkbox" id="setEmbeddingsEnabled"><span class="slider"></span></label>
+        </div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Модель embeddings</span><input type="text" id="setEmbeddingsModel" placeholder="text-embedding-3-small" spellcheck="false" autocomplete="off"></label>
+          <label class="field ws-field-grow"><span>Адрес API (база, .../v1 или полный /embeddings)</span><input type="text" id="setEmbeddingsBaseUrl" placeholder="http://localhost:8080" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>API-ключ эмбеддера (необязательно)</span><input type="password" id="setEmbeddingsApiKey" placeholder="Пусто — ключ активной модели" spellcheck="false" autocomplete="new-password"></label>
+          <button class="btn hidden" id="btnEmbeddingsClearKey" type="button" title="Удалить сохранённый ключ эмбеддера">Очистить ключ</button>
+        </div>
+        <div class="field-note">Можно подключить сторонний сервис эмбеддингов (OpenAI, Jina, Ollama, LM Studio, локальный сервер) отдельно от чат-модели: укажите его адрес, модель и ключ. Пустой адрес — используется адрес активной модели; пустой ключ — её ключ.</div>
+        <div class="ws-row">
+          <button class="btn" id="btnEmbeddingsReindex" type="button">Переиндексировать память</button>
+          <span class="field-note" id="embeddingsInfo"></span>
+        </div>
+
+        <div class="settings-section-title">Память: сторонний векторный движок (Qdrant, Chroma, Weaviate, Pinecone, свой HTTP)</div>
+        <div class="setting-toggle-row">
+          <label class="setting-toggle-text vector-engine-toggle-text" for="setVectorEngineEnabled">
+            <b>Использовать сторонний векторный движок</b>
+            <span>Встроенная память INFINITY-AGENT (SQLite FTS5 + HRR + локальные embeddings) остаётся основной и работает всегда. При подключении внешний сервис используется дополнительно: результаты его поиска объединяются с локальными, новые факты, заметки и саммари зеркалируются в него, а при включении запускается фоновая синхронизация существующей памяти. Если сервис недоступен — поиск и запись продолжают работать на встроенной памяти.</span>
+          </label>
+          <label class="switch" title="Сторонний векторный движок"><input type="checkbox" id="setVectorEngineEnabled"><span class="slider"></span></label>
+        </div>
+        <div class="ws-row">
+          <div class="field ws-field-grow">
+            <span>Движок</span>
+            <div class="ferst-select" id="vectorEngineTypePicker">
+              <button class="ferst-select-btn" id="btnVectorEngineType" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Выбрать векторный движок">
+                <span id="vectorEngineTypeValue">Qdrant (REST, коллекция создаётся автоматически)</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div class="ferst-select-menu hidden" id="vectorEngineTypeMenu" role="listbox" aria-label="Векторный движок">
+                <button type="button" class="ferst-select-opt active" role="option" data-vector-engine-type="qdrant" aria-selected="true">Qdrant (REST, коллекция создаётся автоматически)</button>
+                <button type="button" class="ferst-select-opt" role="option" data-vector-engine-type="chroma" aria-selected="false">Chroma (HTTP API, путь настраивается)</button>
+                <button type="button" class="ferst-select-opt" role="option" data-vector-engine-type="weaviate" aria-selected="false">Weaviate (REST/GraphQL, класс создаётся автоматически)</button>
+                <button type="button" class="ferst-select-opt" role="option" data-vector-engine-type="pinecone" aria-selected="false">Pinecone (index host: /vectors/upsert + /query)</button>
+                <button type="button" class="ferst-select-opt" role="option" data-vector-engine-type="custom" aria-selected="false">Свой HTTP-сервис (протокол INFINITY-AGENT Vector HTTP)</button>
+              </div>
+            </div>
+            <select id="setVectorEngineType" class="vector-type-native" tabindex="-1" aria-hidden="true">
+              <option value="qdrant">Qdrant (REST, коллекция создаётся автоматически)</option>
+              <option value="chroma">Chroma (HTTP API, путь настраивается)</option>
+              <option value="weaviate">Weaviate (REST/GraphQL, класс создаётся автоматически)</option>
+              <option value="pinecone">Pinecone (index host: /vectors/upsert + /query)</option>
+              <option value="custom">Свой HTTP-сервис (протокол INFINITY-AGENT Vector HTTP)</option>
+            </select>
+          </div>
+          <label class="field ws-field-grow"><span>Коллекция / класс / индекс</span><input type="text" id="setVectorEngineCollection" placeholder="ferst_memory" maxlength="120" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Адрес сервиса (URL)</span><input type="text" id="setVectorEngineBaseUrl" placeholder="http://127.0.0.1:6333" spellcheck="false" autocomplete="off"></label>
+          <label class="field ws-field-grow"><span>API-ключ (необязательно)</span><input type="password" id="setVectorEngineApiKey" placeholder="Пусто — без ключа или сохранить прежний" spellcheck="false" autocomplete="new-password"></label>
+          <button class="btn hidden" id="btnVectorEngineClearKey" type="button" title="Удалить сохранённый ключ векторного движка">Очистить ключ</button>
+        </div>
+        <div class="field-note" id="vectorEngineHint">Примеры: Qdrant — http://127.0.0.1:6333; Chroma — http://127.0.0.1:8000 (префикс /api/v1); Weaviate — http://127.0.0.1:8080; Pinecone — адрес index host (https://…pinecone.io); свой HTTP — по протоколу ниже. Для Qdrant/Weaviate/Pinecone нужен эмбеддер (раздел «Семантический поиск» выше) — он передаёт векторы; Chroma и свой HTTP могут работать по текстовому запросу, если сервис сам векторизует текст.</div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Префикс API (Chroma; пусто — /api/v1)</span><input type="text" id="setVectorEngineApiPath" placeholder="/api/v1" spellcheck="false" autocomplete="off"></label>
+          <label class="field ws-field-grow"><span>Namespace (Pinecone, необязательно)</span><input type="text" id="setVectorEngineNamespace" placeholder="по умолчанию" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <div class="ws-row" id="vectorEngineCustomFields">
+          <label class="field ws-field-grow"><span>Путь поиска (custom)</span><input type="text" id="setVectorEngineSearchPath" placeholder="/search" spellcheck="false" autocomplete="off"></label>
+          <label class="field ws-field-grow"><span>Путь записи (custom)</span><input type="text" id="setVectorEngineUpsertPath" placeholder="/upsert" spellcheck="false" autocomplete="off"></label>
+          <label class="field ws-field-grow"><span>Путь удаления (custom)</span><input type="text" id="setVectorEngineDeletePath" placeholder="/delete" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <div class="field-note" id="vectorEngineCustomNote">Протокол INFINITY-AGENT Vector HTTP для «Свой HTTP»: POST {searchPath} {"collection","profileId","query","vector"?,"limit"} → {"results":[{"id","score","payload":{"kind","file","heading","snippet","text","entity","ref","ts"}}]}; POST {upsertPath} {"collection","profileId","points":[{"id","entity","ref","text","vector"?,"payload"}]}; POST {deletePath} {"collection","profileId","ids":[…]}.</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Зеркалировать изменения памяти</b>
+            <span>Новые и изменённые факты, заметки (чанки) и саммари автоматически отправляются во внешний движок; удалённые/отозванные записи удаляются из него. Если выключено — внешний движок используется только для чтения (по уже загруженным данным).</span>
+          </div>
+          <label class="switch" title="Зеркалировать изменения памяти"><input type="checkbox" id="setVectorEngineSyncWrites"><span class="slider"></span></label>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Учитывать в поиске памяти</b>
+            <span>Результаты внешнего векторного движка объединяются с результатами встроенной памяти (FTS5 + HRR + embeddings) при поиске, recall и работе агента. Встроенная память при этом не отключается.</span>
+          </div>
+          <label class="switch" title="Учитывать в поиске памяти"><input type="checkbox" id="setVectorEngineUseInSearch"><span class="slider"></span></label>
+        </div>
+        <div class="ws-row">
+          <button class="btn" id="btnVectorEngineTest" type="button">Проверить подключение</button>
+          <button class="btn" id="btnVectorEngineSync" type="button">Синхронизировать память</button>
+        </div>
+        <div class="field-note" id="vectorEngineInfo">Сторонний векторный движок выключен — используется только встроенная память.</div>
+
+        <div class="settings-section-title">Изоляция исполнения команд (local / Docker / SSH / Modal / Daytona / Singularity)</div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Где выполнять shell-команды агента (run_command)</span>
+            <select id="setExecutionBackend">
+              <option value="local">Локально на этом компьютере (по умолчанию)</option>
+              <option value="docker">Docker-контейнер (docker run)</option>
+              <option value="ssh">Удалённый хост по SSH</option>
+              <option value="modal">Modal Sandbox (облачная песочница)</option>
+              <option value="daytona">Daytona (облачные dev-среды, HTTP API)</option>
+              <option value="singularity">Singularity / Apptainer (HPC-контейнер)</option>
+            </select>
+          </label>
+          <button class="btn" id="btnExecutionTest" type="button">Проверить backend</button>
+        </div>
+        <div class="field-note" id="executionInfo">Локальный режим: команды выполняются в рабочей папке INFINITY-AGENT с обычной политикой подтверждений.</div>
+        <div id="executionDockerFields" class="execution-fields hidden">
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Образ Docker</span><input type="text" id="setExecDockerImage" placeholder="node:22-bookworm" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Команда docker (или путь)</span><input type="text" id="setExecDockerCommand" placeholder="docker" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Рабочая папка в контейнере</span><input type="text" id="setExecDockerWorkdir" placeholder="/workspace" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Сеть (--network; пусто — по умолчанию)</span><input type="text" id="setExecDockerNetwork" placeholder="none" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Доп. тома (строки: имя_или_путь:/путь[:ro])</span><input type="text" id="setExecDockerVolumes" placeholder="data:/data:ro" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Переменные (-e; через ; или перевод строки)</span><input type="text" id="setExecDockerEnv" placeholder="NODE_ENV=production" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Доп. аргументы docker run</span><input type="text" id="setExecDockerExtra" placeholder="--memory 1g --cpus 2" spellcheck="false" autocomplete="off"></label>
+          </div>
+        </div>
+        <div id="executionSshFields" class="execution-fields hidden">
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Хост SSH</span><input type="text" id="setExecSshHost" placeholder="server.example.com" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Пользователь</span><input type="text" id="setExecSshUser" placeholder="user" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Порт</span><input type="number" id="setExecSshPort" min="1" max="65535" placeholder="22"></label>
+          </div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>SSH-клиент</span><input type="text" id="setExecSshCommand" placeholder="ssh" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Путь к ключу (-i; необязательно)</span><input type="text" id="setExecSshKeyPath" placeholder="C:\Users\me\.ssh\id_ed25519" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Удалённая папка</span><input type="text" id="setExecSshRemoteDir" placeholder="/home/user/project" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="setting-toggle-row">
+            <div class="setting-toggle-text"><b>Строгая проверка host key</b><span>StrictHostKeyChecking=yes (иначе — no для незнакомых хостов).</span></div>
+            <label class="switch" title="Строгая проверка host key"><input type="checkbox" id="setExecSshStrictHostKey"><span class="slider"></span></label>
+          </div>
+        </div>
+        <div id="executionModalFields" class="execution-fields hidden">
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Команда modal</span><input type="text" id="setExecModalCommand" placeholder="modal" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Имя приложения</span><input type="text" id="setExecModalAppName" placeholder="ferst-agent" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Образ</span><input type="text" id="setExecModalImage" placeholder="python:3.12-slim" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>MODAL_TOKEN_ID</span><input type="text" id="setExecModalTokenId" placeholder="ak-..." spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>MODAL_TOKEN_SECRET</span><input type="password" id="setExecModalTokenSecret" placeholder="Пусто — не менять" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Рабочая папка в песочнице</span><input type="text" id="setExecModalWorkdir" placeholder="/workspace" spellcheck="false" autocomplete="off"></label>
+            <button class="btn hidden" id="btnExecModalClearSecret" type="button" title="Удалить сохранённый Modal-секрет">Очистить секрет</button>
+          </div>
+          <div class="setting-toggle-row">
+            <div class="setting-toggle-text"><b>Загружать рабочую папку в песочницу</b><span>add_local_dir монтирует файлы проекта в контейнер Modal (может быть медленно для больших папок).</span></div>
+            <label class="switch" title="Загружать рабочую папку"><input type="checkbox" id="setExecModalMountWorkspace"><span class="slider"></span></label>
+          </div>
+          <div class="field-note">Требуется установленный Modal CLI (<code>pip install modal</code>) и авторизация. Токены можно также задать переменными окружения.</div>
+        </div>
+        <div id="executionDaytonaFields" class="execution-fields hidden">
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Base URL Daytona API</span><input type="text" id="setExecDaytonaBaseUrl" placeholder="https://app.daytona.io/api" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>API-ключ</span><input type="password" id="setExecDaytonaApiKey" placeholder="Пусто — не менять" spellcheck="false" autocomplete="off"></label>
+            <button class="btn hidden" id="btnExecDaytonaClearKey" type="button" title="Удалить сохранённый API-ключ Daytona">Очистить ключ</button>
+          </div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>ID песочницы (пусто — создать)</span><input type="text" id="setExecDaytonaSandboxId" placeholder="авто" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Язык/образ песочницы</span><input type="text" id="setExecDaytonaLanguage" placeholder="python" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Рабочая папка</span><input type="text" id="setExecDaytonaWorkdir" placeholder="/workspace" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="setting-toggle-row">
+            <div class="setting-toggle-text"><b>Создавать песочницу при отсутствии</b><span>POST /sandbox, если sandboxId не задан.</span></div>
+            <label class="switch" title="Создавать песочницу"><input type="checkbox" id="setExecDaytonaCreateIfMissing"><span class="slider"></span></label>
+          </div>
+          <div class="setting-toggle-row">
+            <div class="setting-toggle-text"><b>Удалять созданную песочницу после команды</b><span>DELETE /sandbox/{id} сразу после выполнения.</span></div>
+            <label class="switch" title="Удалять после команды"><input type="checkbox" id="setExecDaytonaDeleteAfter"><span class="slider"></span></label>
+          </div>
+        </div>
+        <div id="executionSingularityFields" class="execution-fields hidden">
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Команда singularity/apptainer</span><input type="text" id="setExecSingularityCommand" placeholder="singularity" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Образ (SIF или docker://...)</span><input type="text" id="setExecSingularityImage" placeholder="docker://python:3.12-slim" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Рабочая папка</span><input type="text" id="setExecSingularityWorkdir" placeholder="/workspace" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="setting-toggle-row">
+            <div class="setting-toggle-text"><b>Монтировать рабочую папку</b><span>--bind {workspace}:/workspace</span></div>
+            <label class="switch" title="Монтировать рабочую папку"><input type="checkbox" id="setExecSingularityBindWorkspace"><span class="slider"></span></label>
+          </div>
+          <div class="setting-toggle-row">
+            <div class="setting-toggle-text"><b>Fakeroot / writable-tmpfs</b><span>Доп. флаги запуска Singularity для контейнеров без root.</span></div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <label class="switch" title="Fakeroot"><input type="checkbox" id="setExecSingularityFakeroot"><span class="slider"></span></label>
+              <label class="switch" title="Writable tmpfs"><input type="checkbox" id="setExecSingularityWritableTmpfs"><span class="slider"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section-title">LSP / code intelligence и форматтеры</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Использовать LSP-серверы и внешние форматтеры</b>
+            <span>Инструменты lsp_diagnostics, lsp_hover, lsp_definition, lsp_references, lsp_symbols, lsp_rename, lsp_format используют установленные language server'ы (typescript-language-server, pyright-langserver, clangd, gopls, rust-analyzer). Если сервер не найден — работает встроенная статическая проверка JS/JSON/Python, извлечение символов и базовый форматтер.</span>
+          </div>
+          <label class="switch" title="LSP и форматтеры"><input type="checkbox" id="setLspEnabled"><span class="slider"></span></label>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Автоопределение серверов в PATH</b>
+            <span>Искать стандартные language server'ы и форматтеры (prettier, biome, black, ruff, gofmt, rustfmt, clang-format, shfmt) автоматически.</span>
+          </div>
+          <label class="switch" title="Автоопределение LSP"><input type="checkbox" id="setLspAutoDetect"><span class="slider"></span></label>
+        </div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Таймаут LSP-запроса, мс (500–60000)</span><input type="number" id="setLspTimeoutMs" min="500" max="60000" step="100" placeholder="4000"></label>
+        </div>
+        <label class="field"><span>Свои LSP-серверы (JSON-массив; пусто — только автоопределение из PATH)</span>
+          <textarea id="setLspServers" rows="3" spellcheck="false" placeholder='[{"id":"pyright","command":"pyright-langserver","args":["--stdio"],"langs":["python"],"enabled":true}]'></textarea>
+        </label>
+        <div class="field-note">Поля сервера: <code>id</code>, <code>command</code>, <code>args</code> (массив), <code>langs</code> (javascript, typescript, python, go, rust, c, cpp, java…), <code>env</code> (объект), <code>language</code>, <code>enabled</code>. Сервер запускается по stdio при первом запросе к файлу языка. Эти же серверы доступны в редакторе Monaco (hover, переходы, ссылки, символы, переименование, live-диагностика).</div>
+        <div class="field-note" id="lspInfo">Проверка доступных LSP-серверов и форматтеров…</div>
+
+        <div class="settings-section-title">Песочница shell-команд</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Выполнять shell-команды в песочнице</b>
+            <span>Linux: bubblewrap (bwrap) — read-only корень, запись только в рабочую папку, без сети. macOS: sandbox-exec. Windows/Linux с запущенным Docker: контейнер с --network none, лимитами CPU/RAM/PID и смонтированной рабочей папкой. Если backend недоступен — команда выполняется локально с предупреждением в выводе.</span>
+          </div>
+          <label class="switch" title="Песочница shell-команд"><input type="checkbox" id="setShellSandbox"><span class="slider"></span></label>
+        </div>
+        <div class="field-note" id="sandboxStatusInfo">Проверка доступности песочницы…</div>
+
+        <div class="settings-section-title">Учёт токенов и стоимости</div>
+        <div class="ws-row">
+          <label class="field ws-field-grow"><span>Цена за 1M входных токенов, $</span><input type="number" id="setPriceIn" min="0" step="0.01" placeholder="0"></label>
+          <label class="field ws-field-grow"><span>Цена за 1M выходных токенов, $</span><input type="number" id="setPriceOut" min="0" step="0.01" placeholder="0"></label>
+          <label class="field ws-field-grow"><span>Цена за 1M токенов из кэша промпта, $ (0 = как вход)</span><input type="number" id="setPriceCached" min="0" step="0.01" placeholder="0"></label>
+        </div>
+        <div class="field-note">0 — не считать стоимость (например, для локальной модели). Расход считается по usage движка (или оценкой) и копится в <code>data/token-usage.json</code>.</div>
+        <div class="field-note" id="usageInfo"></div>
+
+        <div class="settings-section-title">Бэкап и восстановление</div>
+        <div class="ws-row">
+          <button class="btn" id="btnCreateBackup" type="button">Создать бэкап</button>
+          <span class="field-note" id="backupInfo">ZIP: настройки (без API-ключей), сессии, память, боты, cron, навыки, инструменты, плагины, мини-приложения.</span>
+        </div>
+        <div id="backupList" class="backup-list"></div>
+
+        <div class="settings-section-title">Журнал действий агента</div>
+        <div class="ws-row">
+          <button class="btn" id="btnLoadAudit" type="button">Показать последние 50</button>
+          <span class="field-note">data/audit.jsonl — все вызовы инструментов, решения по разрешениям и результаты (секреты скрыты).</span>
+        </div>
+        <div id="auditList" class="audit-list"></div>
+      </div>
+
+      <div class="settings-pane hidden" id="setPaneAccess" data-pane="access" role="tabpanel">
+        <div class="settings-section-title">Режим работы агента</div>
+        <div class="field-note">Выбери, как агент может выполнять опасные действия: команды в терминале, управление ПК, создание плагинов и инструментов, git-коммиты, cron, удаление файлов и установку внешних плагинов.</div>
+        <div class="perm-mode-grid" id="setPermModeGroup" role="radiogroup" aria-label="Разрешения агента на опасные действия">
+          <label class="perm-mode-card" data-mode="ask">
+            <input type="radio" name="setPermMode" value="ask" checked>
+            <span class="perm-mode-info">
+              <span class="perm-mode-title"><b>Спрашивать каждый раз</b><em class="perm-mode-badge">рекомендуется</em></span>
+              <span class="perm-mode-desc">Перед каждым рискованным действием появляется карточка «Агент просит разрешение» с кнопками «Разрешить», «Разрешить всегда» и «Отклонить». В cron и фоне без пользователя опасные действия запрещены, если нет правила «Разрешать».</span>
+            </span>
+          </label>
+          <label class="perm-mode-card" data-mode="auto">
+            <input type="radio" name="setPermMode" value="auto">
+            <span class="perm-mode-info">
+              <span class="perm-mode-title"><b>Разрешить всё</b><em class="perm-mode-badge warn">без подтверждений</em></span>
+              <span class="perm-mode-desc">Агент работает самостоятельно и выполняет команды, управление ПК, создание плагинов/инструментов, git-коммиты, cron и удаление файлов сразу, не спрашивая разрешения. Запреты из правил ниже продолжают действовать.</span>
+            </span>
+          </label>
+          <label class="perm-mode-card" data-mode="readonly">
+            <input type="radio" name="setPermMode" value="readonly">
+            <span class="perm-mode-info">
+              <span class="perm-mode-title"><b>Только чтение</b><em class="perm-mode-badge neutral">запрет действий</em></span>
+              <span class="perm-mode-desc">Опасные действия запрещены полностью: агент может читать файлы, искать информацию и анализировать, но не выполнять команды, не управлять ПК и не менять систему.</span>
+            </span>
+          </label>
+        </div>
+        <div class="field-note perm-mode-current" id="setPermModeHint"></div>
+
+        <div class="settings-section-title">Правила для отдельных действий</div>
+        <div class="field-note">Правила уточняют режим для конкретных инструментов: разрешают или запрещают действие (можно указать регулярное выражение для аргумента). Запрещающие правила действуют даже в режиме «Разрешить всё».</div>
+        <div id="setPermRules" class="perm-rules"></div>
+        <div class="field-note">Все вызовы инструментов пишутся в журнал <code>data/audit.jsonl</code>; правки файлов снапшотятся — в карточке инструмента есть кнопка «Отменить изменение».</div>
+      </div>
+
+      <div class="settings-pane hidden" id="setPaneCurator" data-pane="curator" role="tabpanel">
+        <div class="field-note">Куратор — «второй агент» INFINITY-AGENT: ведёт инвентаризацию созданных агентом инструментов и навыков и переносит давно неиспользуемые в архив (агент может их восстановить), аккуратно структурирует и суммирует память, создаёт недостающие навыки и инструменты, а также может проверять работу агента и бота в активной сессии. Работает в фоне по расписанию; вручную — кнопкой ниже или командой <code>/curator</code>.</div>
+
+        <div class="settings-section-title">Фоновый мониторинг</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Включить куратора (проверка по расписанию)</b>
+            <span>Периодически проверяет инструменты, навыки и память. Первый плановый запуск — через выбранный период после включения; кнопка «Запустить куратора сейчас» запускает проверку сразу.</span>
+          </div>
+          <label class="switch" title="Включить куратора"><input type="checkbox" id="setCuratorEnabled"><span class="slider"></span></label>
+        </div>
+        <div class="ws-row">
+          <label class="field curator-field-period"><span>Период проверки</span>
+            <input type="number" id="setCuratorInterval" min="1" max="10080" step="1" placeholder="1">
+          </label>
+          <label class="field curator-field-unit"><span>Единица</span>
+            <select id="setCuratorIntervalUnit">
+              <option value="minutes">минуты</option>
+              <option value="hours">часы</option>
+              <option value="days">дни</option>
+            </select>
+          </label>
+          <label class="field curator-field-days"><span>Архивировать неиспользуемое, дней</span>
+            <input type="number" id="setCuratorArchiveDays" min="1" max="365" step="1" placeholder="10">
+          </label>
+        </div>
+        <div class="field-note">По умолчанию: раз в 24 часа (1440 минут). Собственные инструменты и навыки, не использованные 10+ дней, переносятся в <code>tools/.archive</code> / <code>skills/.archive</code>; штатные навыки INFINITY-AGENT не архивируются. Для агента доступны <code>archive_list</code> и <code>archive_restore</code> — он может найти и вернуть нужное из архива.</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Структурирование и суммирование памяти</b>
+            <span>Перед изменениями создаётся резервная копия памяти (<code>data/curator/memory-*.json</code>). Куратор убирает точные дубли .md-заметок, объединяет дубликаты фактов (история версий сохраняется), создаёт тематические саммари. Важные факты (теги «важно», «защищено», характер/стиль) не отзываются.</span>
+          </div>
+          <label class="switch" title="Структурирование памяти"><input type="checkbox" id="setCuratorMemory"><span class="slider"></span></label>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Создавать недостающие навыки и инструменты</b>
+            <span>Анализирует недавние сессии и повторяющиеся операции: если не хватает переиспользуемого навыка или инструмента — создаёт его (навык в <code>skills/</code>, JS-инструмент в <code>tools/</code> с проверкой кода). Не больше 2 позиций за проход.</span>
+          </div>
+          <label class="switch" title="Создавать недостающее"><input type="checkbox" id="setCuratorCreateMissing"><span class="slider"></span></label>
+        </div>
+
+        <div class="settings-section-title">Участие в активной сессии (супервизор)</div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Куратор проверяет работу агента и бота в активной сессии</b>
+            <span>После каждого ответа куратор-супервизор проверяет, выполнена ли задача. Если агент остановился раньше времени — куратор подсказывает и принудительно продолжает выполнение (до 2 раундов, в том числе для ботов). Опцию можно выключить в любой момент. Работает независимо от фонового мониторинга.</span>
+          </div>
+          <label class="switch" title="Куратор в активной сессии"><input type="checkbox" id="setCuratorSessionEnabled"><span class="slider"></span></label>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Показывать сообщения куратора в чате</b>
+            <span>Включено — замечания, подсказки и вердикты куратора видны в чате как карточки «Куратор» и сохраняются в истории. Выключено — сообщения второго агента скрыты от пользователя (остаются в сессии со скрытой пометкой); на проверку и доработку это не влияет.</span>
+          </div>
+          <label class="switch" title="Показывать сообщения куратора"><input type="checkbox" id="setCuratorSessionVisible"><span class="slider"></span></label>
+        </div>
+
+        <div class="settings-section-title">Дополнительный системный промпт</div>
+        <label class="field">
+          <span>Постоянные указания для куратора (необязательно)</span>
+          <textarea id="setCuratorSystemPrompt" rows="5" maxlength="8000" spellcheck="false" placeholder="Например: обращай внимание на учебные проекты; не предлагай инструменты для браузера; в саммари памяти сохраняй ссылки на файлы проекта…"></textarea>
+        </label>
+        <div class="field-note">Добавляется к системным промптам всех задач куратора: структурирование памяти, анализ недостающих навыков и инструментов, супервизор активной сессии. Базовые правила и формат JSON остаются обязательными. Можно задать командой <code>/curator prompt &lt;текст&gt;</code>.</div>
+
+        <div class="settings-section-title">Состояние и ручной запуск</div>
+        <div class="ws-row">
+          <button class="btn primary" id="btnCuratorRunNow" type="button">Запустить куратора сейчас</button>
+          <span class="field-note" id="curatorInfo">Загрузка…</span>
+        </div>
+        <div class="field-note" id="curatorArchiveInfo"></div>
+      </div>
+
+      <div class="settings-pane hidden" id="setPaneHermes" data-pane="hermes" role="tabpanel">
+        <div class="field-note">Hermes Agent как бэкенд: INFINITY-AGENT остаётся интерфейсом, а диалоги, вызовы инструментов, память и навыки выполняет Hermes Agent в headless-режиме. Hermes Desktop не требуется. Модель берётся из активной модели текущего профиля INFINITY-AGENT.</div>
+        <div class="hermes-status-card" id="hermesStatusCard">
+          <div class="hermes-status-head">
+            <span class="hermes-dot" id="hermesDot"></span>
+            <div class="hermes-status-text">
+              <b id="hermesStatusTitle">Проверяю Hermes backend…</b>
+              <span id="hermesStatusSub">Читаю статус папки HermesBackend/…</span>
+            </div>
+          </div>
+          <div id="hermesError" class="hermes-error hidden"></div>
+          <div id="hermesInstallBox" class="hermes-install-box hidden">
+            <div class="field-note" id="hermesInstallHint">Папка HermesBackend/ пуста. Приложение скачает последний релиз NousResearch/hermes-agent (только headless-часть, без Hermes Desktop), создаст Python-окружение (Python 3.14 через uv) и папку HermesBackend/home для конфигурации. Нужен интернет; на диске потребуется ~300 МБ.</div>
+            <div class="hermes-progress hidden" id="hermesProgressWrap">
+              <div class="hermes-progress-bar"><div id="hermesProgressFill"></div></div>
+              <div class="hermes-progress-text" id="hermesProgressText"></div>
+            </div>
+            <div class="ws-row">
+              <button class="btn primary" id="btnHermesInstall" type="button">Скачать Hermes backend</button>
+              <span class="field-note" id="hermesInstallNote">Скачивание с GitHub и установка зависимостей могут занять несколько минут.</span>
+            </div>
+          </div>
+          <div id="hermesInfo" class="hermes-info hidden">
+            <div class="hermes-info-row"><span>Версия</span><b id="hermesVersion">—</b></div>
+            <div class="hermes-info-row"><span>Папка</span><b id="hermesFolder">HermesBackend/</b></div>
+            <div class="hermes-info-row"><span>Модель для Hermes</span><b id="hermesModel">—</b></div>
+            <div class="hermes-info-row"><span>Применённая модель</span><b id="hermesAppliedModel">—</b></div>
+            <div class="hermes-info-row"><span>API Hermes</span><b id="hermesApi">—</b></div>
+          </div>
+          <div class="hermes-actions" id="hermesActions">
+            <button class="btn primary" id="btnHermesEnable" type="button">Включить Hermes backend</button>
+            <button class="btn" id="btnHermesDisable" type="button">Выключить</button>
+            <button class="btn" id="btnHermesApply" type="button">Применить модель / перезапустить</button>
+            <button class="btn" id="btnHermesRefresh" type="button">Обновить статус</button>
+          </div>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Использовать Hermes Agent как бэкенд</b>
+            <span>Включение создаёт HermesBackend/home/config.yaml с активной моделью INFINITY-AGENT, запускает headless Hermes и переводит чат на него. Выключение останавливает Hermes и сразу возвращает нативный движок INFINITY-AGENT — сессии и настройки не меняются.</span>
+          </div>
+          <label class="switch" title="Использовать Hermes Agent как бэкенд"><input type="checkbox" id="hermesEnabled"><span class="slider"></span></label>
+        </div>
+        <div class="field-note">Пока Hermes включён, нативные инструменты, куратор, cron и память INFINITY-AGENT не выполняют ход — всей логикой управляет Hermes. При смене активной модели INFINITY-AGENT конфиг Hermes обновляется автоматически; кнопка «Применить модель / перезапустить» помогает сразу перезапустить бэкенд.</div>
+        <div class="settings-section-title">Лог Hermes backend</div>
+        <pre id="hermesLog" class="hermes-log">—</pre>
+        </div>
+
+        <div class="settings-pane hidden" id="setPaneAdvanced" data-pane="advanced" role="tabpanel">
+          <div class="field-note">Расширенные возможности агента: именованные роли суб-агентов, хуки и событийные триггеры, контрольные точки «файлы + сообщения», трассировка/replay, eval-харнесс, индекс кодовой базы и автообновление. Данные профиля хранятся в его папке <code>data/</code>; роли — в <code>.ferst/agents/*.md</code> рабочей папки.</div>
+
+          <div class="settings-section-title">Безопасность и окружение</div>
+          <div class="field-note" id="advancedSecurityInfo">Проверка…</div>
+
+          <div class="settings-section-title">Именованные суб-агенты (роли)</div>
+          <div class="field-note">В <code>delegate_task</code> можно передать <code>agent: имя_роли</code>. Встроенные роли: reviewer, researcher, tester, coder. Роль задаёт системный промпт, модель, список инструментов, лимит шагов и worktree-изоляцию.</div>
+          <div id="advRolesList" class="adv-list"></div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Имя роли (латиница)</span><input type="text" id="advRoleName" placeholder="reviewer" spellcheck="false" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Описание</span><input type="text" id="advRoleDesc" placeholder="Что делает роль" autocomplete="off"></label>
+          </div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Модель (ID или название; пусто — по умолчанию)</span><input type="text" id="advRoleModel" list="advRoleModelList" placeholder="необязательно" autocomplete="off"><datalist id="advRoleModelList"></datalist></label>
+            <label class="field ws-field-grow"><span>Инструменты через запятую (пусто — все)</span><input type="text" id="advRoleTools" placeholder="read_file, search_files, run_command" autocomplete="off"></label>
+            <label class="field"><span>Макс. шагов</span><input type="number" id="advRoleMaxSteps" min="0" max="200" placeholder="0"></label>
+          </div>
+          <div class="setting-toggle-row">
+            <div class="setting-toggle-text"><b>Изоляция в git worktree</b><span>Суб-агент работает в отдельной ветке и папке; изменения вливаются автоматически, при конфликте ветка сохраняется.</span></div>
+            <label class="switch" title="Worktree-изоляция"><input type="checkbox" id="advRoleIsolation"><span class="slider"></span></label>
+          </div>
+          <label class="field"><span>Системный промпт роли</span><textarea id="advRolePrompt" rows="3" maxlength="12000" placeholder="Ты — …"></textarea></label>
+          <div class="ws-row"><button class="btn" id="btnAdvRoleSave" type="button">Сохранить роль</button><span class="field-note" id="advRoleInfo"></span></div>
+
+          <div class="settings-section-title">Хуки событий агента</div>
+          <div class="field-note">Хук — локальная команда, получающая JSON события в stdin и <code>FERST_HOOK_EVENT</code> в окружении. События: pre_tool, post_tool, session_start, session_end, turn_start, turn_end, file_change, git_commit, command_result, test_result, build_result, webhook. При <code>blockOnError</code> ошибка хука pre_tool блокирует вызов инструмента.</div>
+          <div id="advHooksList" class="adv-list"></div>
+          <div class="ws-row">
+            <label class="field"><span>Событие</span><select id="advHookEvent"></select></label>
+            <label class="field ws-field-grow"><span>Название</span><input type="text" id="advHookName" placeholder="например: check-tool" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Команда</span><input type="text" id="advHookCommand" placeholder="node scripts/hook.js" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Фильтр match (glob по tool/path/command или JSON)</span><input type="text" id="advHookMatch" placeholder='run_command или {"tool":"write_file"}' spellcheck="false" autocomplete="off"></label>
+            <label class="field"><span>Таймаут, мс</span><input type="number" id="advHookTimeout" min="1000" max="120000" step="1000" placeholder="30000"></label>
+            <label class="switch" title="Блокировать при ошибке"><input type="checkbox" id="advHookBlock"><span class="slider"></span></label>
+            <span class="field-note">блокировать при ошибке</span>
+            <button class="btn" id="btnAdvHookAdd" type="button">Добавить хук</button>
+          </div>
+
+          <div class="settings-section-title">Событийные триггеры</div>
+          <div class="field-note">Триггеры срабатывают на webhook (URL <code>/api/triggers/webhook/:id?triggerToken=…</code>), изменение файлов, новый git-коммит, результат команды/теста/сборки. Действие: отправить промпт агенту в сессию (пусто — последняя сессия), выполнить команду или вызвать webhook.</div>
+          <div id="advTriggersList" class="adv-list"></div>
+          <div class="ws-row">
+            <label class="field"><span>Тип</span><select id="advTrigType"><option value="webhook">webhook</option><option value="file_change">file_change</option><option value="git_commit">git_commit</option><option value="command_result">command_result</option><option value="test_result">test_result</option><option value="build_result">build_result</option></select></label>
+            <label class="field ws-field-grow"><span>Название</span><input type="text" id="advTrigName" placeholder="например: после коммита" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>Шаблон файла / regex команды (необязательно)</span><input type="text" id="advTrigPattern" placeholder="*.js или ^npm test" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="ws-row">
+            <label class="field"><span>Действие</span><select id="advTrigActionType"><option value="">Только событие в UI</option><option value="prompt">Промпт агенту</option><option value="command">Команда</option><option value="webhook">Исходящий webhook</option></select></label>
+            <label class="field ws-field-grow"><span>Текст промпта / команда / URL</span><input type="text" id="advTrigActionValue" placeholder="Проверь изменения и сообщи итог" autocomplete="off"></label>
+            <label class="field ws-field-grow"><span>ID сессии для промпта (необязательно)</span><input type="text" id="advTrigSessionId" placeholder="последняя сессия" autocomplete="off"></label>
+            <button class="btn" id="btnAdvTriggerAdd" type="button">Добавить триггер</button>
+          </div>
+
+          <div class="settings-section-title">Контрольные точки «файлы + сообщения»</div>
+          <div class="field-note">Точка сохраняет состояние сессии и привязанные снапшоты изменённых файлов. Восстановление откатывает файлы (по снапшотам после точки) и возвращает историю сообщений. Автоматическая точка создаётся перед каждым ходом.</div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>ID сессии</span><input type="text" id="advCpSession" placeholder="вставьте id сессии" spellcheck="false"></label>
+            <button class="btn" id="btnAdvCpList" type="button">Показать точки</button>
+            <button class="btn" id="btnAdvCpCreate" type="button">Создать точку</button>
+          </div>
+          <div id="advCpList" class="adv-list"></div>
+
+          <div class="settings-section-title">Трассировка ходов и replay</div>
+          <div class="ws-row"><button class="btn" id="btnAdvTracesRefresh" type="button">Обновить трассы</button><span class="field-note" id="advTracesInfo"></span></div>
+          <div id="advTracesList" class="adv-list"></div>
+          <pre id="advTraceDetail" class="adv-pre">Выберите трассу…</pre>
+          <div class="ws-row"><button class="btn" id="btnAdvTraceReplay" type="button" disabled>Повторить ход</button><button class="btn" id="btnAdvTraceDelete" type="button" disabled>Удалить трассу</button></div>
+
+          <div class="settings-section-title">Eval-харнесс</div>
+          <div class="field-note">Задачи в JSON: <code>[{"id":"t1","name":"…","prompt":"…","expect_contains":["…"],"forbid_contains":["…"],"expect_regex":["…"]}]</code>. Прогон выполняется агентом без инструментов; результат и история сохраняются в <code>data/evals/</code>.</div>
+          <label class="field"><span>Задачи (JSON-массив)</span><textarea id="advEvalsTasks" rows="4" spellcheck="false" placeholder='[{"id":"t1","prompt":"Скажи привет","expect_contains":["привет"]}]'></textarea></label>
+          <div class="ws-row">
+            <button class="btn" id="btnAdvEvalsLoad" type="button">Загрузить</button>
+            <button class="btn" id="btnAdvEvalsSave" type="button">Сохранить задачи</button>
+            <button class="btn primary" id="btnAdvEvalsRun" type="button">Запустить eval</button>
+            <span class="field-note" id="advEvalsInfo"></span>
+          </div>
+          <pre id="advEvalsResult" class="adv-pre">—</pre>
+
+          <div class="settings-section-title">Индекс кодовой базы и git-истории</div>
+          <div class="ws-row">
+            <button class="btn" id="btnAdvCodeStatus" type="button">Статус индекса</button>
+            <button class="btn" id="btnAdvCodeBuild" type="button">Перестроить индекс</button>
+            <button class="btn" id="btnAdvCodeMap" type="button">Карта проекта</button>
+          </div>
+          <div class="ws-row">
+            <label class="field ws-field-grow"><span>Поиск по файлам, символам и коммитам</span><input type="text" id="advCodeQuery" placeholder="например: MemoryEnhancer или commit text" autocomplete="off"></label>
+            <button class="btn" id="btnAdvCodeSearch" type="button">Найти</button>
+          </div>
+          <pre id="advCodeOutput" class="adv-pre">—</pre>
+
+          <div class="settings-section-title">Автообновление и подпись сборок</div>
+          <div class="field-note" id="advUpdaterInfo">Проверка обновлений доступна в настольной версии INFINITY-AGENT. URL JSON-манифеста задаётся переменной <code>FERST_UPDATE_URL</code> или файлом <code>update-config.json</code> в папке данных приложения. Установщик проверяется по SHA-256. Подпись Windows-сборки включается сертификатом через <code>CSC_LINK</code>/<code>CSC_KEY_PASSWORD</code> или <code>FERST_WIN_CERT_FILE</code>/<code>FERST_WIN_CERT_PASSWORD</code>.</div>
+          <div class="ws-row">
+            <button class="btn" id="btnAdvUpdateCheck" type="button">Проверить обновления</button>
+            <button class="btn" id="btnAdvUpdateDownload" type="button" disabled>Скачать обновление</button>
+            <button class="btn" id="btnAdvUpdateInstall" type="button" disabled>Установить</button>
+          </div>
+        </div>
+        </div>
+        <div class="modal-foot settings-foot">
+          <span class="settings-foot-note" data-i18n="settingsFootNote">Изменения применяются после нажатия «Сохранить»</span>
+          <span class="ws-spacer"></span>
+          <button class="btn" data-close="settingsModal" data-i18n="cancel">Отмена</button>
+          <button class="btn primary" id="btnSaveSettings" data-i18n="save">Сохранить</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="profileModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-head">
+      <h2 id="profileModalTitle">Новый профиль</h2>
+      <button class="icon-btn modal-close" data-close="profileModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field-note" id="profileModalNote">У каждого профиля свой агент: отдельные настройки, активная модель, память, сессии, боты, cron, библиотека и живое общение. Список сохранённых моделей — общий.</div>
+      <label class="field"><span>Название профиля</span>
+        <input type="text" id="profileNameInput" maxlength="40" placeholder="Например: Работа, Учёба, Личное" autocomplete="off">
+      </label>
+      <div class="field-note" id="profileModalInfo"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="profileModal">Отмена</button>
+      <button class="btn primary" id="btnProfileModalSave" type="button">Создать</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="sessionWsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Рабочая папка сессии</h2>
+      <button class="icon-btn modal-close" data-close="sessionWsModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field-note" id="sessionWsInfo">У каждой сессии может быть своя рабочая папка: файлы, терминал, фоновые процессы и agent.md. Пустое поле — использовать папку по умолчанию.</div>
+      <label class="field"><span>Путь к папке для этой сессии</span>
+        <div class="ws-row">
+          <input type="text" id="sessionWsPath" placeholder="Пусто — папка по умолчанию" spellcheck="false">
+          <button class="btn" id="btnSessionWsPick" type="button">Выбрать…</button>
+        </div>
+      </label>
+      <div class="field-note" id="sessionWsCurrent"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnSessionWsReset" type="button">Как по умолчанию</button>
+      <span class="ws-spacer"></span>
+      <button class="btn" data-close="sessionWsModal">Отмена</button>
+      <button class="btn primary" id="btnSessionWsSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="folderModal">
+  <div class="modal modal-folder" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle">
+    <div class="modal-head">
+      <h2 id="folderModalTitle">Новая папка сессий</h2>
+      <button class="icon-btn modal-close" data-close="folderModal" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field-note" id="folderModalNote">Папки помогают разложить сессии по темам. Сессии внутри папки не удаляются и остаются доступны через поиск.</div>
+      <label class="field"><span>Название папки</span>
+        <input type="text" id="folderNameInput" maxlength="60" placeholder="Например: Работа, Проекты, Архив" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="field-note" id="folderModalInfo"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="folderModal" type="button">Отмена</button>
+      <button class="btn primary" id="btnFolderModalSave" type="button">Создать</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="memoryModal">
+  <div class="modal modal-wide memory-modal" id="memoryModalBox">
+    <div class="modal-head">
+      <h2>Память агента</h2>
+      <div class="modal-head-actions">
+        <button class="btn memory-graph-open" id="btnMemoryGraph" type="button" title="Показать граф знаний" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="m7 7 3.7 8.7M17 7l-3.7 8.7M7.2 6h9.6"/></svg>
+          <span>Граф знаний</span>
+        </button>
+        <button class="icon-btn modal-close" data-close="memoryModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+    </div>
+    <div class="modal-sub">SQLite FTS5 + структурированные факты с версиями + дерево саммари + HRR/VSA-ассоциации. Архив событий, вызовы инструментов и заметки .md индексируются автоматически; на Node без SQLite — TF-IDF-фолбэк.</div>
+    <div class="modal-body memory-body">
+      <div class="memory-classic" id="memoryClassic">
+        <div class="memory-overview" id="memOverview"></div>
+        <div class="memory-search">
+          <input type="text" id="memSearchInput" placeholder="Поиск по фактам, событиям, саммари и заметкам…">
+          <button class="btn" id="btnMemSearch">Искать</button>
+        </div>
+        <div class="memory-cols">
+          <div class="memory-files" id="memoryFiles"></div>
+          <div class="memory-viewer">
+            <div class="memory-viewer-head" id="memViewerHead">Выбери файл или выполни поиск</div>
+            <div class="memory-viewer-body" id="memViewerBody"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="memory-graph hidden" id="memoryGraph">
+        <div class="mg-toolbar">
+          <button class="btn mg-back" id="mgBack" type="button" title="Вернуться к списку памяти">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            <span>К памяти</span>
+          </button>
+          <div class="mg-search">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+            <input type="text" id="mgSearch" placeholder="Поиск по графу: субъект, тег, факт…" autocomplete="off" spellcheck="false" aria-label="Поиск по графу знаний">
+            <span class="mg-search-info" id="mgSearchInfo"></span>
+          </div>
+          <div class="mg-chips" id="mgChips" role="group" aria-label="Типы узлов графа"></div>
+          <label class="mg-turns" title="Добавить на граф саммари ходов диалога (может быть много узлов)">
+            <input type="checkbox" id="mgTurns">
+            <span>Ходы</span>
+          </label>
+          <button class="btn mg-tool" id="mgRefresh" type="button" title="Перестроить граф из свежих данных памяти">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            <span>Обновить</span>
+          </button>
+          <button class="btn mg-tool" id="mgExport" type="button" title="Скачать граф как SVG-картинку">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            <span>SVG</span>
+          </button>
+        </div>
+        <div class="mg-stats" id="mgStats"></div>
+        <div class="mg-stage">
+          <div class="mg-canvas" id="mgCanvas">
+            <svg class="mg-svg" id="mgSvg" viewBox="0 0 1000 640" role="img" aria-label="Граф знаний агента"></svg>
+            <div class="mg-legend" id="mgLegend"></div>
+            <div class="mg-zoom">
+              <button type="button" id="mgZoomIn" title="Приблизить" aria-label="Приблизить">+</button>
+              <button type="button" id="mgZoomOut" title="Отдалить" aria-label="Отдалить">−</button>
+              <button type="button" id="mgFit" title="Показать весь граф" aria-label="Показать весь граф">⤢</button>
+            </div>
+            <div class="mg-overlay mg-loading" id="mgLoading"><span class="mg-spinner"></span><span id="mgLoadingText">Строим граф знаний…</span></div>
+            <div class="mg-overlay mg-empty hidden" id="mgEmpty"></div>
+          </div>
+          <aside class="mg-side" id="mgSide" aria-label="Сведения об узле графа"></aside>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="toolsModal">
+  <div class="modal modal-wide modal-tools">
+    <div class="modal-head">
+      <h2>Инструменты</h2>
+      <button class="icon-btn modal-close" data-close="toolsModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub">Встроенные + пользовательские (tools/*.js и tools/*.py). Агент может создавать новые через create_tool — они подхватываются без перезапуска.</div>
+    <div class="modal-body">
+      <div class="field-note" id="toolsPythonInfo"></div>
+      <div class="tools-grid" id="toolsGrid"></div>
+      <div class="mcp-wrap">
+        <h3 class="mcp-title">MCP-серверы</h3>
+        <div id="mcpList" class="mcp-list"></div>
+        <div class="mcp-hint">Общий стандарт Model Context Protocol. Конфиг: <code>data/mcp.json</code> (command, args, env, enabled) — инструменты серверов мостятся в агента как <code>mcp__сервер__инструмент</code>.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="confirmModal">
+  <div class="modal modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-icon" id="confirmIcon">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+    </div>
+    <h2 id="confirmTitle">Подтверждение</h2>
+    <p id="confirmText"></p>
+    <div class="confirm-actions">
+      <button class="btn" id="confirmCancel">Отмена</button>
+      <button class="btn danger" id="confirmOk">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="cronModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h2>Cron-задачи</h2>
+      <button class="icon-btn modal-close" data-close="cronModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub">Задачи по расписанию создаёт агент (cron_add): cron-выражение («*/30 * * * *», «0 9 * * 1-5») или интервал («every:10m»). Тип prompt — поручение агенту (запуски видны в чатах как [cron]), command — команда терминала.</div>
+    <div class="modal-body">
+      <div id="cronJobs" class="cron-list"><div class="sessions-empty">Загрузка…</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="processModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h2>Фоновые процессы</h2>
+      <button class="icon-btn modal-close" data-close="processModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub">Процессы, запущенные агентом через run_background (серверы, скрипты, наблюдатели). Список и логи обновляются каждые 4 секунды, пока панель открыта.</div>
+    <div class="modal-body">
+      <div id="procList" class="proc-list"><div class="sessions-empty">Загрузка…</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<div class="modal-backdrop hidden" id="tasksModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h2>Очередь задач</h2>
+      <button class="icon-btn modal-close" data-close="tasksModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub">Сообщения, которые ты пишешь в чат, пока агент работает, встают в очередь этого чата. Когда агент закончит ответ, следующее сообщение отправится автоматически. Можно отправить сейчас, изменить, удалить или поменять местами — стрелками или перетаскиванием.</div>
+    <div class="modal-body">
+      <div id="taskList" class="queue-list queue-list-modal"><div class="sessions-empty">Загрузка…</div></div>
+      <div class="task-foot"><button class="btn" id="btnTasksClear" type="button">Очистить очередь</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="contextModal">
+  <div class="modal modal-context" role="dialog" aria-modal="true" aria-labelledby="ctxModalTitle">
+    <div class="modal-head">
+      <h2 id="ctxModalTitle">Контекст и генерация</h2>
+      <button class="icon-btn modal-close" data-close="contextModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body ctx-body">
+      <div class="ctx-hero">
+        <div class="ctx-ring-wrap">
+          <div class="ctx-ring-big" id="ctxBigRing" aria-hidden="true"></div>
+          <div class="ctx-ring-label"><b id="ctxBigPct">0%</b><span>контекст</span></div>
+        </div>
+        <div class="ctx-hero-info">
+          <div class="ctx-model" id="ctxModel">—</div>
+          <div class="ctx-used-line"><b id="ctxUsed">0</b> <span>из <span id="ctxLimit">—</span> токенов</span></div>
+          <div class="ctx-sub" id="ctxSource">Новый чат — контекст пуст</div>
+          <div class="ctx-progress"><i id="ctxProgressFill"></i></div>
+        </div>
+      </div>
+      <div class="ctx-grid">
+        <div class="ctx-stat"><span>Свободно</span><b id="ctxFree">—</b><em>токенов до лимита</em></div>
+        <div class="ctx-stat"><span>Сообщений</span><b id="ctxMsgCount">0</b><em id="ctxMsgSub">в текущем чате</em></div>
+        <div class="ctx-stat"><span>Сжатие истории</span><b id="ctxCompress">нет</b><em>саммари ранних сообщений</em></div>
+        <div class="ctx-stat"><span>Движок</span><b class="ctx-small" id="ctxModelName">—</b><em id="ctxModelSub">локальный движок</em></div>
+      </div>
+      <div class="ctx-session">
+        <div class="ctx-session-head"><span>Расход токенов за сессию</span><em id="ctxSessionReq">—</em></div>
+        <div class="ctx-session-grid">
+          <div><b id="ctxSessionIn">—</b><span>вход (prompt)</span></div>
+          <div><b id="ctxSessionOut">—</b><span>выход (completion)</span></div>
+          <div><b id="ctxSessionTotal">—</b><span>всего токенов</span></div>
+          <div><b id="ctxSessionCost">—</b><span>стоимость</span></div>
+        </div>
+      </div>
+      <div class="ctx-gen-head"><span>Последняя генерация</span><em id="ctxGenWhen">—</em></div>
+      <div class="ctx-gen-grid">
+        <div class="ctx-gen-card ctx-gen-speed">
+          <span>Скорость</span>
+          <b><span id="ctxSpeed">—</span><em>ток/с</em></b>
+          <div class="ctx-speedbar"><i id="ctxSpeedFill"></i></div>
+        </div>
+        <div class="ctx-gen-card"><span>Время хода</span><b id="ctxDuration">—</b><em id="ctxFirstToken">—</em></div>
+        <div class="ctx-gen-card"><span>Сгенерировано токенов</span><b id="ctxCompletion">—</b><em id="ctxTotalTokens">за текущий ход</em></div>
+        <div class="ctx-gen-card"><span>Шагов</span><b id="ctxSteps">—</b><em>вызовов модели</em></div>
+      </div>
+      <div class="ctx-note" id="ctxNote"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="miniappsModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h2>Мини-приложения</h2>
+      <button class="icon-btn modal-close" data-close="miniappsModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-search">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="text" id="miniappsSearch" placeholder="Поиск по мини-приложениям…" autocomplete="off" spellcheck="false">
+        <button class="search-clear hidden" id="miniappsSearchClear" type="button" title="Очистить поиск" aria-label="Очистить поиск"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="field-note" style="margin:0 0 10px">Мини-приложения могут вызывать агента через встроенный SDK: <code>await ferst.ask('вопрос')</code>, потоковый ответ — <code>ferst.agent.askStream(...)</code>, отправка сообщения в основной чат — <code>ferst.agent.sendToChat({ message })</code>. SDK подключается автоматически, токен ограничен этим приложением и профилем.</div>
+      <div id="miniappsGrid" class="miniapps-grid"><div class="sessions-empty">Загрузка…</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="subagentsModal">
+  <div class="modal modal-subagents">
+    <div class="modal-head">
+      <h2>Суб-агенты</h2>
+      <button class="icon-btn modal-close" data-close="subagentsModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub">Агенты, которых основной агент запустил через <code>delegate_task</code>. Время работы обновляется в реальном времени. Нажми на агента, чтобы открыть его сессию и посмотреть, как он работает.</div>
+    <div class="modal-body">
+      <div id="subagentList" class="subagent-list"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="evolutionModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h2>Эволюция агента</h2>
+      <button class="icon-btn modal-close" data-close="evolutionModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub">Замкнутый цикл улучшения: агент учит навыки (skills/*.md) и предлагает изменения (data/proposals/) — применяешь только ты или авто-принятие (по умолчанию выключено). Ядро (server.js, src/, public/, test/) защищено от записи агентом, а применённые предложения можно откатить.</div>
+    <div class="modal-body evo-body">
+      <section class="evo-section evo-settings">
+        <h3>Настройки эволюции</h3>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Принимать предложения автоматически</b>
+            <span>Агент предложил изменение — оно применяется сразу, без подтверждения. По умолчанию выключено; при желании каждое изменение можно откатить.</span>
+          </div>
+          <label class="switch" title="Авто-принятие предложений эволюции"><input type="checkbox" id="evoAutoAccept"><span class="slider"></span></label>
+        </div>
+        <div class="setting-toggle-row">
+          <div class="setting-toggle-text">
+            <b>Безопасный режим проверки</b>
+            <span>Перед применением сохраняется снимок файлов, изменение проверяется; при ошибке всё откатывается автоматически. Снимок позволяет откатить и успешно применённое предложение.</span>
+          </div>
+          <label class="switch" title="Безопасный режим проверки"><input type="checkbox" id="evoSafeCheck" checked><span class="slider"></span></label>
+        </div>
+        <div class="field-note" id="evoModeNote">Аварийный запуск без пользовательских инструментов, плагинов и расширений: параметр <code>--safe-mode</code> или переменная <code>FERST_SAFE_MODE=1</code>.</div>
+      </section>
+      <section class="evo-section">
+        <h3>Предложения</h3>
+        <div id="evoProposals"><div class="sessions-empty">Загрузка…</div></div>
+      </section>
+      <section class="evo-section">
+        <h3>Навыки</h3>
+        <div id="evoSkills" class="evo-skills"></div>
+      </section>
+      <section class="evo-section">
+        <h3>Одобренные расширения промпта</h3>
+        <div id="evoExtensions"><div class="sessions-empty">Пока нет</div></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="botsModal">
+  <div class="modal modal-wide bot-modal" role="dialog" aria-modal="true" aria-labelledby="botsTitle">
+    <div class="modal-head">
+      <h2 id="botsTitle">Боты и роли</h2>
+      <button class="icon-btn modal-close" data-close="botsModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub" id="botsSub">Создавай ботов и назначай каждому свою роль — она подставляется в системный промпт чатов, к которым бот прикреплён. Роль задаёт стиль, экспертизу и подход, но не отменяет базовые правила INFINITY-AGENT.</div>
+    <div class="modal-body bots-body">
+      <div id="botsListView">
+        <div class="bots-toolbar">
+          <button class="btn primary" id="btnBotNew" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" style="display:inline-block;vertical-align:-2px;margin-right:6px"><path d="M12 5v14M5 12h14"/></svg>Создать бота</button>
+          <button class="btn hidden" id="btnBotDetach" type="button">Без бота для чата</button>
+          <span class="bots-note" id="botsAttachedNote"></span>
+        </div>
+        <div id="botsList" class="bots-list"></div>
+      </div>
+      <div id="botEditorView" class="hidden">
+        <div class="bot-editor-head">
+          <button class="btn" id="btnBotEditorBack" type="button">← Назад к списку</button>
+          <b id="botEditorTitle">Новый бот</b>
+        </div>
+        <div class="bot-editor-top">
+          <div class="bot-avatar-preview" id="botAvatarPreview"></div>
+          <div class="bot-editor-fields">
+            <label class="field"><span>Имя бота *</span><input type="text" id="botNameInput" maxlength="60" placeholder="Например: Редактор" autocomplete="off" spellcheck="false"></label>
+            <label class="field"><span>Короткое описание</span><input type="text" id="botDescInput" maxlength="200" placeholder="Чем занимается бот (необязательно)" autocomplete="off"></label>
+          </div>
+        </div>
+        <label class="field"><span>Роль бота (системная инструкция)</span>
+          <textarea id="botRoleInput" rows="7" maxlength="8000" spellcheck="false" placeholder="Опиши, кто этот бот, как он отвечает, что делает и чего избегает…"></textarea>
+        </label>
+        <div class="bot-templates-wrap">
+          <span class="bot-style-label">Быстрые шаблоны роли:</span>
+          <div class="bot-templates" id="botTemplates">
+            <button class="chip bot-template" type="button" data-bot-template="editor">Редактор</button>
+            <button class="chip bot-template" type="button" data-bot-template="developer">Программист</button>
+            <button class="chip bot-template" type="button" data-bot-template="analyst">Аналитик</button>
+            <button class="chip bot-template" type="button" data-bot-template="translator">Переводчик</button>
+          </div>
+        </div>
+        <div class="bot-style-row">
+          <div class="bot-style-block"><span class="bot-style-label">Иконка</span><div class="bot-icon-picker" id="botIconPicker"></div></div>
+          <div class="bot-style-block"><span class="bot-style-label">Цвет</span><div class="bot-color-picker" id="botColorPicker"></div></div>
+        </div>
+        <div class="field-note">Роль подставляется только в тех чатах, где прикреплён этот бот. После сохранения её можно изменить — новый текст роли применится со следующего ответа в чате.</div>
+      </div>
+    </div>
+    <div class="modal-foot" id="botListFoot">
+      <button class="btn" type="button" data-close="botsModal">Закрыть</button>
+    </div>
+    <div class="modal-foot hidden" id="botEditorFoot">
+      <button class="btn" id="btnBotCancel" type="button">Отмена</button>
+      <button class="btn primary" id="btnBotSave" type="button">Сохранить бота</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="pluginsModal">
+  <div class="modal plugins-modal" role="dialog" aria-modal="true" aria-labelledby="pluginsTitle">
+    <div class="modal-head">
+      <h2 id="pluginsTitle">Плагины</h2>
+      <button class="icon-btn modal-close" data-close="pluginsModal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub plugins-sub">
+      <p>Плагины расширяют возможности агента: он сам создаёт их по описанию идеи и сразу подключает инструменты. Переключатели включают и выключают плагины на лету — без перезапуска и перезагрузки чата; архитектура и примеры для агента — в <code>plugins/README.md</code> (инструмент <code>plugin_guide</code>).</p>
+      <div class="plugins-sub-meta">
+        <span class="plugins-chip"><code>plugins/&lt;slug&gt;/</code></span>
+        <span class="plugins-chip"><code>plugin.json</code></span>
+        <span class="plugins-chip"><code>.js</code> / <code>.py</code></span>
+      </div>
+    </div>
+    <div class="modal-body plugins-body">
+      <div class="plugins-bar">
+        <div class="plugins-bar-title"><b>Установленные</b><span class="plugins-stats" id="pluginsStats"></span></div>
+        <button class="btn btn-sm" id="btnPluginsReload" type="button"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Обновить</button>
+      </div>
+      <div id="pluginsList" class="plugins-list"><div class="sessions-empty">Загрузка…</div></div>
+      <div class="plugin-create-box">
+        <div class="plugin-create-head">
+          <span class="plugin-create-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg></span>
+          <div class="plugin-create-title">
+            <b>Создать плагин через агента</b>
+            <span>Агент напишет код, проверит инструменты и сразу подключит плагин.</span>
+          </div>
+        </div>
+        <label class="plugin-desc-label" for="pluginIdeaInput">Описание плагина</label>
+        <div class="plugin-idea-wrap">
+          <span class="plugin-idea-ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span>
+          <input type="text" id="pluginIdeaInput" placeholder="Например: конвертер валют…" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="plugin-ideas" id="pluginIdeas">
+          <span class="plugin-ideas-label">Примеры:</span>
+          <button class="plugin-idea-chip" type="button" data-plugin-idea="Конвертер валют и криптовалют с актуальными курсами">Конвертер валют</button>
+          <button class="plugin-idea-chip" type="button" data-plugin-idea="Проверка и форматирование JSON с понятными ошибками">Проверка JSON</button>
+        </div>
+        <button class="btn primary plugin-create-btn" id="btnPluginAskAgent" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg>
+          Предложить агенту
+        </button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close="pluginsModal">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="opencodeModal">
+  <div class="modal modal-wide opencode-modal" role="dialog" aria-modal="true" aria-labelledby="opencodeTitle">
+    <div class="modal-head">
+      <h2 id="opencodeTitle">Модели OpenCode</h2>
+      <button class="icon-btn modal-close" type="button" data-close="opencodeModal" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-sub" id="opencodeIntro">Читаю конфигурацию OpenCode…</div>
+    <div class="opencode-toolbar">
+      <div class="modal-search">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="text" id="opencodeSearch" placeholder="Поиск: провайдер, модель или ID…" autocomplete="off" spellcheck="false">
+        <button class="search-clear hidden" id="opencodeSearchClear" type="button" title="Очистить поиск" aria-label="Очистить поиск"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="opencode-filters" role="group" aria-label="Фильтр моделей OpenCode">
+        <button class="oc-filter active" type="button" data-oc-filter="all">Все</button>
+        <button class="oc-filter" type="button" data-oc-filter="new">Не подключённые</button>
+        <button class="oc-filter" type="button" data-oc-filter="connected">Подключённые</button>
+      </div>
+    </div>
+    <div class="opencode-meta" id="opencodeMeta"></div>
+    <div class="modal-body opencode-body" id="opencodeBody"><div class="sessions-empty">Загрузка…</div></div>
+    <div class="modal-foot opencode-foot">
+      <span class="opencode-selected" id="opencodeSelected">Отметь модели для подключения</span>
+      <span class="ws-spacer"></span>
+      <button class="btn" id="btnOpenCodeRefresh" type="button" title="Перечитать конфигурацию OpenCode">Обновить</button>
+      <button class="btn" id="btnOpenCodeSync" type="button" title="Перечитать ключи и адреса из OpenCode для уже подключённых моделей" disabled>Синхронизировать ключи</button>
+      <button class="btn primary" id="btnOpenCodeConnect" type="button" disabled>Подключить выбранные</button>
+    </div>
+  </div>
+</div>
+
+<div class="dock-win-menu hidden" id="dockWinMenu" role="menu" aria-label="Окно приложения">
+  <button class="dock-win-item" type="button" role="menuitem" data-winact="minimize">
+    <span class="dock-win-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></span>
+    <span class="dock-win-label">Свернуть</span>
+  </button>
+  <button class="dock-win-item" type="button" role="menuitem" data-winact="maximize">
+    <span class="dock-win-ic" aria-hidden="true">
+      <svg class="ic-max" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      <svg class="ic-restore" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4"/><rect x="3" y="9" width="12" height="12" rx="2"/></svg>
+    </span>
+    <span class="dock-win-label">Развернуть</span>
+  </button>
+  <div class="dock-win-sep" role="separator"></div>
+  <button class="dock-win-item danger" type="button" role="menuitem" data-winact="close">
+    <span class="dock-win-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
+    <span class="dock-win-label">Закрыть</span>
+  </button>
+</div>
+
+<div class="session-move-menu hidden" id="sessionMoveMenu" role="menu" aria-label="Переместить сессию в папку"></div>
+
+<div class="more-menu hidden" id="moreMenu" role="menu" aria-label="Дополнительные разделы">
+  <button class="more-menu-item" type="button" role="menuitem" data-more="bots">
+    <span class="more-menu-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+    <span class="more-menu-text"><b>Боты и роли</b><em>Создать бота, назначить роль и прикрепить к чату</em></span>
+  </button>
+  <button class="more-menu-item" type="button" role="menuitem" data-more="plugins">
+    <span class="more-menu-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg></span>
+    <span class="more-menu-text"><b>Плагины</b><em>Плагины агента: включение, удаление, создание</em></span>
+  </button>
+</div>
+
+<div class="path-drop-hint hidden" id="pathDropHint">
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14l3 3 3-3"/></svg>
+  <span id="pathDropHintText">Отпусти, чтобы вставить полный путь в сообщение</span>
+</div>
+<div class="path-drop-hint hidden" id="fileDropHint">
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+  <span>Отпусти, чтобы прикрепить файлы к сообщению</span>
+</div>
+
+<!-- ======= Мини-приложения на экране: слой виджетов и слой окон WinBox (только в развёрнутой версии) ======= -->
+<div class="miniapp-widget-layer" id="miniappWidgetLayer" aria-label="Виджеты мини-приложений"></div>
+<div class="miniapp-win-layer" id="miniappWinLayer" aria-label="Окна мини-приложений"></div>
+
+<script src="vendor/winbox.bundle.min.js"></script>
+<script src="memory-graph.js"></script>
+<script src="voice-core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=INFINITY-AGENT
+Name[en]=INFINITY-AGENT
+GenericName=AI Agent
+Comment=Локальный AI-агент: чат, инструменты, память, плагины и мини-приложения
+Comment[en]=Local AI agent: chat, tools, memory, plugins and mini-apps
+Exec=infinity-agent %U
+TryExec=infinity-agent
+Icon=infinity-agent
+Terminal=false
+Categories=Utility;Development;Office;
+StartupNotify=true
+StartupWMClass=INFINITY-AGENT
+Keywords=AI;agent;assistant;infinity;чат;агент;

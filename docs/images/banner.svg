@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="INFINITY-AGENT — локальный AI-агент">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07111f"/>
+      <stop offset="0.52" stop-color="#0a1a33"/>
+      <stop offset="1" stop-color="#0b2040"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#0084ff" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#0084ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#6240ff" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#6240ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#b9d9ff"/>
+    </linearGradient>
+    <linearGradient id="iconGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3d9dff"/>
+      <stop offset="1" stop-color="#0066d6"/>
+    </linearGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#ffffff" fill-opacity="0.07"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1050" height="640" fill="url(#dots)" opacity="0.85"/>
+  <circle cx="1140" cy="60" r="360" fill="url(#glow1)"/>
+  <circle cx="130" cy="640" r="330" fill="url(#glow2)"/>
+
+  <!-- Левая часть: логотип, заголовок, описание -->
+  <g transform="translate(76 78)">
+    <rect width="92" height="92" rx="24" fill="url(#iconGrad)"/>
+    <rect x="0.5" y="0.5" width="91" height="91" rx="23.5" fill="none" stroke="#ffffff" stroke-opacity="0.18"/>
+    <g transform="translate(0 0)">
+      <path d="M46 46 C35 26, 10 26, 10 46 C10 66, 35 66, 46 46 C57 26, 82 26, 82 46 C82 66, 57 66, 46 46 Z" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <rect x="190" y="103" width="252" height="42" rx="21" fill="#3b9eff" fill-opacity="0.14" stroke="#7dbeff" stroke-opacity="0.35"/>
+  <text x="316" y="130" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, Arial, sans-serif" font-size="16" font-weight="600" fill="#9ad1ff" letter-spacing="0.4">v1.9.0 · локальный AI-агент</text>
+
+  <text x="72" y="272" font-family="'Segoe UI', system-ui, -apple-system, Arial, sans-serif" font-size="88" font-weight="800" fill="url(#titleGrad)" letter-spacing="-3">INFINITY-AGENT</text>
+
+  <g font-family="'Segoe UI', system-ui, -apple-system, Arial, sans-serif" font-size="24" fill="#e2eeff" fill-opacity="0.86">
+    <text x="76" y="328">AI-агент с инструментами, долговременной памятью</text>
+    <text x="76" y="363">и Electron dock-панелью. Работает с любым</text>
+    <text x="76" y="398">OpenAI-совместимым API — локальным или облачным.</text>
+  </g>
+
+  <!-- Плашки возможностей -->
+  <g font-family="'Segoe UI', system-ui, -apple-system, Arial, sans-serif" font-size="15">
+    <rect x="76" y="440" width="244" height="38" rx="19" fill="#ffffff" fill-opacity="0.075" stroke="#ffffff" stroke-opacity="0.13"/>
+    <text x="94" y="465" fill="#ebf4ff" fill-opacity="0.92"><tspan fill="#8ac6ff" font-weight="700">Память</tspan><tspan> SQLite FTS5 + HRR</tspan></text>
+
+    <rect x="332" y="440" width="176" height="38" rx="19" fill="#ffffff" fill-opacity="0.075" stroke="#ffffff" stroke-opacity="0.13"/>
+    <text x="350" y="465" fill="#ebf4ff" fill-opacity="0.92"><tspan fill="#8ac6ff" font-weight="700">120+</tspan><tspan> инструментов</tspan></text>
+
+    <rect x="520" y="440" width="158" height="38" rx="19" fill="#ffffff" fill-opacity="0.075" stroke="#ffffff" stroke-opacity="0.13"/>
+    <text x="538" y="465" fill="#ebf4ff" fill-opacity="0.92"><tspan fill="#8ac6ff" font-weight="700">MCP</tspan><tspan> и плагины</tspan></text>
+
+    <rect x="76" y="492" width="170" height="38" rx="19" fill="#ffffff" fill-opacity="0.075" stroke="#ffffff" stroke-opacity="0.13"/>
+    <text x="94" y="517" fill="#ebf4ff" fill-opacity="0.92"><tspan fill="#8ac6ff" font-weight="700">Мини-приложения</tspan></text>
+
+    <rect x="258" y="492" width="216" height="38" rx="19" fill="#ffffff" fill-opacity="0.075" stroke="#ffffff" stroke-opacity="0.13"/>
+    <text x="276" y="517" fill="#ebf4ff" fill-opacity="0.92"><tspan fill="#8ac6ff" font-weight="700">Windows</tspan><tspan> · Linux · Arch</tspan></text>
+  </g>
+
+  <circle cx="80" cy="572" r="3" fill="#2ea8ff"/>
+  <text x="96" y="577" font-family="'Segoe UI', system-ui, -apple-system, Arial, sans-serif" font-size="15" fill="#cee1fa" fill-opacity="0.62">Node.js · Electron · без внешних зависимостей бэкенда  ·  MIT</text>
+
+  <!-- Правая часть: карточка возможностей -->
+  <rect x="844" y="142" width="360" height="360" rx="24" fill="#081426" fill-opacity="0.72" stroke="#82beff" stroke-opacity="0.22"/>
+  <g font-family="'Segoe UI', system-ui, -apple-system, Arial, sans-serif">
+    <g transform="translate(861 160)">
+      <rect width="326" height="72" rx="14" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.08"/>
+      <rect x="14" y="18" width="36" height="36" rx="10" fill="url(#iconGrad)"/>
+      <text x="32" y="43" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">∞</text>
+      <text x="64" y="33" font-size="15" font-weight="650" fill="#ffffff">Стриминговый чат</text>
+      <text x="64" y="51" font-size="12.5" fill="#cfe1f8" fill-opacity="0.68">рассуждения, вызовы инструментов</text>
+    </g>
+    <g transform="translate(861 242)">
+      <rect width="326" height="72" rx="14" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.08"/>
+      <rect x="14" y="18" width="36" height="36" rx="10" fill="url(#iconGrad)"/>
+      <text x="32" y="43" text-anchor="middle" font-size="18" fill="#ffffff">🧠</text>
+      <text x="64" y="33" font-size="15" font-weight="650" fill="#ffffff">Память нового поколения</text>
+      <text x="64" y="51" font-size="12.5" fill="#cfe1f8" fill-opacity="0.68">факты, саммари и граф знаний</text>
+    </g>
+    <g transform="translate(861 324)">
+      <rect width="326" height="72" rx="14" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.08"/>
+      <rect x="14" y="18" width="36" height="36" rx="10" fill="url(#iconGrad)"/>
+      <text x="32" y="43" text-anchor="middle" font-size="17" fill="#ffffff">🛠</text>
+      <text x="64" y="33" font-size="15" font-weight="650" fill="#ffffff">Свои инструменты и навыки</text>
+      <text x="64" y="51" font-size="12.5" fill="#cfe1f8" fill-opacity="0.68">агент создаёт их сам через ToolForge</text>
+    </g>
+    <g transform="translate(861 406)">
+      <rect width="326" height="72" rx="14" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.08"/>
+      <rect x="14" y="18" width="36" height="36" rx="10" fill="url(#iconGrad)"/>
+      <text x="32" y="43" text-anchor="middle" font-size="18" fill="#ffffff">🧩</text>
+      <text x="64" y="33" font-size="15" font-weight="650" fill="#ffffff">Мини-приложения</text>
+      <text x="64" y="51" font-size="12.5" fill="#cfe1f8" fill-opacity="0.68">SDK window.ferst для ваших виджетов</text>
+    </g>
+  </g>
+</svg>

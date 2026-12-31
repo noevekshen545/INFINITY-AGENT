@@ -1,0 +1,100 @@
+# Maintainer: INFINITY-AGENT <noreply@infinity-agent.local>
+# Сборка Arch-пакета infinity-agent (INFINITY-AGENT) из готового AppImage (см. README.md рядом).
+pkgname=infinity-agent
+pkgver=1.9.0
+pkgrel=1
+pkgdesc="INFINITY-AGENT — локальный AI-агент: чат, инструменты, память, плагины и мини-приложения"
+arch=('x86_64')
+url="https://infinity-agent.local"
+license=('MIT')
+depends=(
+  'bash'
+  'glibc'
+  'gcc-libs'
+  'gtk3'
+  'nss'
+  'alsa-lib'
+  'libpulse'
+  'cups'
+  'libdrm'
+  'mesa'
+  'libxkbcommon'
+  'libxcomposite'
+  'libxdamage'
+  'libxrandr'
+  'libxss'
+  'libx11'
+  'libxcb'
+  'libxtst'
+  'libxi'
+  'libxfixes'
+  'libsecret'
+  'at-spi2-core'
+  'expat'
+  'fontconfig'
+  'freetype2'
+  'glib2'
+  'pango'
+  'cairo'
+  'gdk-pixbuf2'
+  'dbus'
+  'xdg-utils'
+)
+optdepends=(
+  'fuse2: прямой запуск AppImage-версии без распаковки'
+  'tesseract: OCR экрана вне встроенного runtime'
+  'tesseract-data-rus: русский язык OCR'
+  'xdotool: управление ПК/мышью и клавиатурой в X11'
+  'wmctrl: управление окнами в X11'
+  'xorg-xprop: сведения об окнах X11'
+  'xorg-xrandr: геометрия мониторов'
+  'scrot: скриншоты X11'
+  'imagemagick: скриншоты и обработка изображений'
+  'libnotify: системные уведомления'
+  'xclip: буфер обмена X11'
+  'wl-clipboard: буфер обмена Wayland'
+  'grim: скриншоты Wayland'
+  'wtype: ввод текста Wayland'
+  'pipewire: захват экрана Wayland (WebRTC)'
+)
+conflicts=('ferstagent')
+replaces=('ferstagent')
+provides=("${pkgname}=${pkgver}")
+options=('!strip' '!debug')
+noextract=("INFINITY-AGENT-${pkgver}-x86_64.AppImage")
+source=(
+  "INFINITY-AGENT-${pkgver}-x86_64.AppImage"
+  'infinity-agent.sh'
+  'infinity-agent.desktop'
+  'infinity-agent.png'
+)
+sha256sums=(
+  '1885472ede84113f6585229610d0eaa798fcbc245cd5908efee4b78364837fe7'
+  '4d9968c8a110dad82d5bec82bac8ebb790627208d2bfd14d363145026c568934'
+  'dc589849a19e192287889ca325067e9572f4abf6db37deaed2fc1d858e2b6a19'
+  '64e033ecc321f0ecf892e4b6f6b831ebc5037a9b8462407ad902ceed8199a9f5'
+)
+
+prepare() {
+  cd "$srcdir"
+  rm -rf squashfs-root
+  chmod +x "INFINITY-AGENT-${pkgver}-x86_64.AppImage"
+  ./"INFINITY-AGENT-${pkgver}-x86_64.AppImage" --appimage-extract >/dev/null
+  test -x squashfs-root/infinity-agent
+}
+
+package() {
+  cd "$srcdir"
+  install -d "$pkgdir/opt/infinity-agent"
+  cp -a squashfs-root/. "$pkgdir/opt/infinity-agent/"
+
+  # В squashfs некоторые каталоги имеют режим 0700 — для системной установки выравниваем права.
+  find "$pkgdir/opt/infinity-agent" -type d -exec chmod 755 {} +
+  find "$pkgdir/opt/infinity-agent" -type f ! -perm -u+x -exec chmod 644 {} +
+  find "$pkgdir/opt/infinity-agent" -type f -perm -u+x -exec chmod 755 {} +
+  chmod 4755 "$pkgdir/opt/infinity-agent/chrome-sandbox"
+
+  install -Dm755 "$srcdir/infinity-agent.sh" "$pkgdir/usr/bin/infinity-agent"
+  install -Dm644 "$srcdir/infinity-agent.desktop" "$pkgdir/usr/share/applications/infinity-agent.desktop"
+  install -Dm644 "$srcdir/infinity-agent.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/infinity-agent.png"
+}

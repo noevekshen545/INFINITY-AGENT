@@ -1,0 +1,23 @@
+{
+  "name": "Sculta 3D",
+  "slug": "sculta-3d",
+  "version": "1.0.0",
+  "description": "Интеграция 3D-движка Sculta (pure-Rust, headless): моделирование на языке Sculta-Pipe, экспорт GLB/STL/STEP/3MF, студийный PNG-рендер без GPU, конвертация 20 форматов, справка по языку.",
+  "author": "INFINITY-AGENT",
+  "enabled": true,
+  "tools": [
+    "sculta_eval.js",
+    "sculta_convert.js",
+    "sculta_spec.js",
+    "sculta_inspect.js"
+  ],
+  "toolNames": [
+    "sculta_eval",
+    "sculta_convert",
+    "sculta_spec",
+    "sculta_inspect"
+  ],
+  "createdBy": "agent",
+  "createdAt": 1798395857257,
+  "updatedAt": 1798395857257
+}

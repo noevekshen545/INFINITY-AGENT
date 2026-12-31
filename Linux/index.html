@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Флора — магазин цветов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#FFF9F4;
+    --ink:#22372B;
+    --green:#2E5A40;
+    --rose:#E8A0B4;
+    --rose-deep:#C96F8C;
+    --gold:#D9A441;
+    --card:#FFFFFF;
+    --shadow:0 20px 50px rgba(46,90,64,.12);
+    --radius:24px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Manrope',system-ui,sans-serif;
+    background:var(--cream);
+    color:var(--ink);
+    line-height:1.6;
+    overflow-x:hidden;
+  }
+  h1,h2,h3,.serif{font-family:'Playfair Display',Georgia,serif}
+
+  /* ---------- ШАПКА ---------- */
+  header{
+    position:fixed;inset:0 0 auto 0;z-index:100;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 6vw;
+    background:rgba(255,249,244,.75);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(46,90,64,.08);
+  }
+  .logo{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;color:var(--green);text-decoration:none;display:flex;align-items:center;gap:8px}
+  .logo span{color:var(--rose-deep)}
+  nav{display:flex;gap:28px;align-items:center}
+  nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:.95rem;transition:color .25s}
+  nav a:hover{color:var(--rose-deep)}
+  .btn{
+    display:inline-block;padding:13px 30px;border-radius:999px;
+    font-weight:700;font-size:.95rem;text-decoration:none;cursor:pointer;border:none;
+    transition:transform .25s,box-shadow .25s,background .25s;
+  }
+  .btn-primary{background:var(--green);color:#fff;box-shadow:0 10px 25px rgba(46,90,64,.3)}
+  .btn-primary:hover{transform:translateY(-3px);box-shadow:0 16px 32px rgba(46,90,64,.4)}
+  .btn-outline{background:transparent;color:var(--green);border:2px solid var(--green)}
+  .btn-outline:hover{background:var(--green);color:#fff;transform:translateY(-3px)}
+  .btn-rose{background:linear-gradient(135deg,var(--rose-deep),var(--rose));color:#fff;box-shadow:0 10px 25px rgba(201,111,140,.35)}
+  .btn-rose:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(201,111,140,.5)}
+
+  /* ---------- ГЕРОЙ ---------- */
+  .hero{
+    position:relative;min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:140px 6vw 80px;
+    background:
+      radial-gradient(ellipse 60% 50% at 15% 20%,rgba(232,160,180,.25),transparent 60%),
+      radial-gradient(ellipse 50% 45% at 85% 75%,rgba(217,164,65,.18),transparent 60%),
+      radial-gradient(ellipse 45% 40% at 70% 15%,rgba(46,90,64,.10),transparent 60%),
+      var(--cream);
+    overflow:hidden;
+  }
+  .hero .kicker{
+    letter-spacing:.35em;text-transform:uppercase;font-size:.8rem;font-weight:700;
+    color:var(--rose-deep);margin-bottom:18px;
+  }
+  .hero h1{
+    font-size:clamp(2.4rem,6vw,4.6rem);font-weight:700;line-height:1.12;
+    max-width:820px;color:var(--green);
+  }
+  .hero h1 em{color:var(--rose-deep);font-style:italic}
+  .hero p{max-width:560px;margin:22px auto 36px;font-size:1.1rem;color:#5b6f63}
+  .hero .actions{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+  .stats{
+    display:flex;gap:clamp(24px,6vw,72px);margin-top:64px;flex-wrap:wrap;justify-content:center;
+  }
+  .stat b{font-family:'Playfair Display',serif;font-size:2rem;color:var(--green);display:block}
+  .stat small{color:#7b8a80;font-size:.85rem}
+
+  /* лепестки */
+  .petal{
+    position:absolute;top:-40px;font-size:1.4rem;opacity:.7;pointer-events:none;
+    animation:fall linear infinite;
+  }
+  @keyframes fall{
+    0%{transform:translateY(-5vh) rotate(0deg) translateX(0)}
+    100%{transform:translateY(110vh) rotate(340deg) translateX(60px)}
+  }
+
+  /* ---------- СЕКЦИИ ---------- */
+  section{padding:100px 6vw}
+  .section-head{text-align:center;max-width:640px;margin:0 auto 60px}
+  .section-head .kicker{letter-spacing:.3em;text-transform:uppercase;font-size:.75rem;font-weight:800;color:var(--rose-deep)}
+  .section-head h2{font-size:clamp(1.9rem,4vw,2.8rem);color:var(--green);margin:10px 0 14px}
+  .section-head p{color:#5b6f63}
+
+  /* ---------- КАТАЛОГ ---------- */
+  .grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+    gap:30px;max-width:1200px;margin:0 auto;
+  }
+  .card{
+    background:var(--card);border-radius:var(--radius);overflow:hidden;
+    box-shadow:var(--shadow);
+    transition:transform .35s,box-shadow .35s;
+    position:relative;
+  }
+  .card:hover{transform:translateY(-10px);box-shadow:0 30px 60px rgba(46,90,64,.2)}
+  .card .art{
+    height:220px;display:flex;align-items:center;justify-content:center;
+    font-size:5rem;position:relative;overflow:hidden;
+  }
+  .card .art::after{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(circle at 70% 20%,rgba(255,255,255,.45),transparent 55%);
+  }
+  .art-1{background:linear-gradient(135deg,#FDE2E9,#F6B8CB)}
+  .art-2{background:linear-gradient(135deg,#FCE8D8,#F7C59F)}
+  .art-3{background:linear-gradient(135deg,#E8F3E4,#C4E0B9)}
+  .art-4{background:linear-gradient(135deg,#EDE7F6,#D1C4E9)}
+  .art-5{background:linear-gradient(135deg,#FFF6D9,#FFE39B)}
+  .art-6{background:linear-gradient(135deg,#E0F2F1,#B2DFDB)}
+  .badge{
+    position:absolute;top:16px;left:16px;z-index:2;
+    background:rgba(255,255,255,.9);color:var(--rose-deep);
+    font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+    padding:6px 14px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.08);
+  }
+  .card .body{padding:24px 26px 28px}
+  .card h3{font-size:1.35rem;color:var(--green);margin-bottom:6px}
+  .card .desc{font-size:.92rem;color:#7b8a80;margin-bottom:18px;min-height:44px}
+  .card .row{display:flex;align-items:center;justify-content:space-between}
+  .price{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:700;color:var(--ink)}
+  .price small{font-size:.8rem;color:#9aa89f;font-family:'Manrope',sans-serif;font-weight:500}
+  .card .btn{padding:10px 22px;font-size:.85rem}
+
+  /* ---------- ПРЕИМУЩЕСТВА ---------- */
+  .features{background:linear-gradient(180deg,#fff, #FDF3EC)}
+  .feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:26px;max-width:1100px;margin:0 auto}
+  .feat{
+    background:#fff;border-radius:var(--radius);padding:34px 26px;text-align:center;
+    box-shadow:0 10px 30px rgba(46,90,64,.08);
+    transition:transform .3s;
+  }
+  .feat:hover{transform:translateY(-6px)}
+  .feat .icon{
+    width:64px;height:64px;margin:0 auto 18px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:1.8rem;
+    background:linear-gradient(135deg,var(--rose),#F6D5DE);
+  }
+  .feat h3{font-size:1.1rem;color:var(--green);margin-bottom:8px}
+  .feat p{font-size:.9rem;color:#7b8a80}
+
+  /* ---------- CTA ---------- */
+  .cta{
+    max-width:1100px;margin:0 auto;text-align:center;
+    background:linear-gradient(135deg,var(--green),#3E7A57 60%,#57996F);
+    border-radius:32px;padding:70px 8vw;color:#fff;position:relative;overflow:hidden;
+  }
+  .cta::before{
+    content:"❀";position:absolute;font-size:14rem;opacity:.08;right:-30px;top:-40px;
+  }
+  .cta h2{font-size:clamp(1.8rem,3.5vw,2.6rem);margin-bottom:14px}
+  .cta p{opacity:.85;max-width:520px;margin:0 auto 30px}
+
+  /* ---------- ПОДВАЛ ---------- */
+  footer{padding:60px 6vw 40px;text-align:center;color:#7b8a80;font-size:.9rem}
+  footer .logo{justify-content:center;margin-bottom:14px}
+  footer .contacts{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;margin:14px 0 22px}
+  footer a{color:var(--green);text-decoration:none;font-weight:600}
+  footer a:hover{color:var(--rose-deep)}
+
+  /* ---------- АНИМАЦИИ ПОЯВЛЕНИЯ ---------- */
+  .reveal{opacity:0;transform:translateY(36px);transition:opacity .8s ease,transform .8s ease}
+  .reveal.visible{opacity:1;transform:none}
+
+  @media(max-width:720px){
+    nav a:not(.btn){display:none}
+    section{padding:70px 5vw}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="#">❀ Фл<span>о</span>ра</a>
+  <nav>
+    <a href="#catalog">Каталог</a>
+    <a href="#features">Почему мы</a>
+    <a href="#contacts">Контакты</a>
+    <a class="btn btn-primary" href="#catalog">Выбрать букет</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <span class="petal" style="left:8%;animation-duration:11s">🌸</span>
+  <span class="petal" style="left:22%;animation-duration:14s;animation-delay:2s">🌷</span>
+  <span class="petal" style="left:45%;animation-duration:12s;animation-delay:4s">🌸</span>
+  <span class="petal" style="left:65%;animation-duration:15s;animation-delay:1s">🌺</span>
+  <span class="petal" style="left:82%;animation-duration:10s;animation-delay:3s">🌸</span>
+  <span class="petal" style="left:93%;animation-duration:13s;animation-delay:5s">🌷</span>
+
+  <div class="kicker">Магазин авторских букетов</div>
+  <h1>Цветы, которые <em>говорят</em> за вас</h1>
+  <p>Собираем букеты из свежих сезонных цветов с доставкой по городу за 90 минут. Каждая композиция — маленькое произведение флористики.</p>
+  <div class="actions">
+    <a class="btn btn-rose" href="#catalog">Смотреть каталог</a>
+    <a class="btn btn-outline" href="#features">Почему мы</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>5 000+</b><small>букетов собрано</small></div>
+    <div class="stat"><b>90 мин</b><small>доставка в день в день</small></div>
+    <div class="stat"><b>4.9 ★</b><small>средняя оценка</small></div>
+  </div>
+</section>
+
+<section id="catalog">
+  <div class="section-head reveal">
+    <div class="kicker">Каталог</div>
+    <h2>Наши букеты</h2>
+    <p>Каждый букет собирается флористом вручную из свежих цветов утренней поставки.</p>
+  </div>
+  <div class="grid">
+    <div class="card reveal">
+      <div class="art art-1"><span class="badge">Хит</span>🌹</div>
+      <div class="body">
+        <h3>Алые розы</h3>
+        <p class="desc">25 классических роз с эвкалиптом и лентой</p>
+        <div class="row"><span class="price">4 900 ₽</span><a class="btn btn-rose" href="#">В корзину</a></div>
+      </div>
+    </div>
+    <div class="card reveal">
+      <div class="art art-2"><span class="badge">Новинка</span>🌷</div>
+      <div class="body">
+        <h3>Тюльпановое утро</h3>
+        <p class="desc">50 тюльпанов пастельных оттенков в крафте</p>
+        <div class="row"><span class="price">3 500 ₽</span><a class="btn btn-rose" href="#">В корзину</a></div>
+      </div>
+    </div>
+    <div class="card reveal">
+      <div class="art art-3">🌿</div>
+      <div class="body">
+        <h3>Полевой шик</h3>
+        <p class="desc">Ромашки, статица и злаки в стиле прованс</p>
+        <div class="row"><span class="price">2 800 ₽</span><a class="btn btn-rose" href="#">В корзину</a></div>
+      </div>
+    </div>
+    <div class="card reveal">
+      <div class="art art-4"><span class="badge">Хит</span>💐</div>
+      <div class="body">
+        <h3>Нежность пиона</h3>
+        <p class="desc">Пионы с эвкалиптом в нежно-кремовой палитре</p>
+        <div class="row"><span class="price">6 200 ₽</span><a class="btn btn-rose" href="#">В корзину</a></div>
+      </div>
+    </div>
+    <div class="card reveal">
+      <div class="art art-5">🌻</div>
+      <div class="body">
+        <h3>Солнечный день</h3>
+        <p class="desc">Подсолнухи с хризантемой — заряд солнечного настроения</p>
+        <div class="row"><span class="price">3 100 ₽</span><a class="btn btn-rose" href="#">В корзину</a></div>
+      </div>
+    </div>
+    <div class="card reveal">
+      <div class="art art-6"><span class="badge">-20%</span>🪻</div>
+      <div class="body">
+        <h3>Лавандовый сон</h3>
+        <p class="desc">Лаванда, матиолла и пампасная трава</p>
+        <div class="row"><span class="price"><small>было 3 400 ₽</small><br>2 720 ₽</span><a class="btn btn-rose" href="#">В корзину</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="features">
+  <div class="section-head reveal">
+    <div class="kicker">Почему мы</div>
+    <h2>Забота в каждой детали</h2>
+  </div>
+  <div class="feat-grid">
+    <div class="feat reveal">
+      <div class="icon">🚚</div>
+      <h3>Доставка 90 минут</h3>
+      <p>Успеем к празднику — привезём точно к назначенному времени.</p>
+    </div>
+    <div class="feat reveal">
+      <div class="icon">🌱</div>
+      <h3>Свежесть 7 дней</h3>
+      <p>Гарантия: если букет завял раньше — заменим бесплатно.</p>
+    </div>
+    <div class="feat reveal">
+      <div class="icon">📸</div>
+      <h3>Фото перед отправкой</h3>
+      <p>Пришлём снимок готового букета, чтобы вы были уверены.</p>
+    </div>
+    <div class="feat reveal">
+      <div class="icon">💝</div>
+      <h3>Открытка в подарок</h3>
+      <p>Напишем ваши слова от руки на крафт-картоне.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="cta reveal">
+    <h2>Скидка 10% на первый заказ</h2>
+    <p>Оставьте номер телефона — вышлем промокод и соберём букет вашей мечты.</p>
+    <a class="btn btn-rose" href="#contacts">Получить скидку</a>
+  </div>
+</section>
+
+<footer id="contacts">
+  <a class="logo" href="#">❀ Фл<span>о</span>ра</a>
+  <div class="contacts">
+    <a href="tel:+79990000000">+7 (999) 000-00-00</a>
+    <a href="mailto:hello@flora.ru">hello@flora.ru</a>
+    <span>Ежедневно 8:00 — 22:00</span>
+  </div>
+  <p>© 2026 Флора. Цветы с душой 🌸</p>
+</footer>
+
+<script>
+  // появление секций при прокрутке
+  const observer = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('visible'); observer.unobserve(e.target);} });
+  },{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
+</script>
+</body>
+</html>

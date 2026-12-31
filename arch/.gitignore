@@ -1,0 +1,6 @@
+# Готовые бинарные артефакты: лежат в папке локально, собираются build-arch.sh
+*.pkg.tar.zst
+*.pkg.tar.zst.sha256
+*.AppImage
+src/
+pkg/

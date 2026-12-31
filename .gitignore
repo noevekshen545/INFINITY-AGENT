@@ -1,0 +1,66 @@
+# INFINITY-AGENT: зависимости, пользовательские данные и секреты
+node_modules/
+Linux/node_modules/
+data/
+Linux/data/
+HermesBackend/
+os/
+.env
+.env.*
+*.log
+
+# Артефакты сборки (по умолчанию собираются вне репозитория: ../ferstagent-build)
+build/exe/
+build/appimage/
+build/win-unpacked/
+build/linux-unpacked/
+dist/
+release/
+out/
+runtime/
+vendor/runtime/
+
+# Локальные артефакты, черновики и CAD-эксперименты (не исходники приложения)
+screenshots/
+downloads/
+ref/
+refs/
+solidcraft/
+visualizations/
+*.stl
+*.sc
+*.sc.bak
+commands.json
+shesternya*
+build_cluster_s*.js
+build_gear.js
+finish_gear*.js
+finish_cluster.js
+gen_gear.js
+gear_lib.js
+gear_points.json
+check.js
+ctl.js
+ctl_root.txt
+coil.json
+loft*.json
+patcirc.json
+planeangle.json
+sweep.json
+skpat.json
+thread.json
+shot.js
+sc_client.js
+crop_ref.py
+count_teeth.py
+
+# Прочее
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# локальные рабочие файлы (не для публичного репозитория)
+/agent.md
+/index.html
+/docs/control-protocol.md

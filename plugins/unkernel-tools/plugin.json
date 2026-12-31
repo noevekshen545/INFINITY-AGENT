@@ -1,0 +1,29 @@
+{
+  "name": "Unkernel OS управление",
+  "slug": "unkernel-tools",
+  "version": "1.0.0",
+  "description": "Инструменты для управления песочницей Unkernel OS: файловая система веб-сервера, запуск команд в гостевой ОС через UI, статус сервера",
+  "author": "INFINITY-AGENT",
+  "enabled": true,
+  "tools": [
+    "unkernel_fs_write.js",
+    "unkernel_fs_read.js",
+    "unkernel_fs_list.js",
+    "unkernel_fs_delete.js",
+    "unkernel_server.js",
+    "unkernel_open_url.js",
+    "unkernel_guest_exec.js"
+  ],
+  "toolNames": [
+    "unkernel_fs_write",
+    "unkernel_fs_read",
+    "unkernel_fs_list",
+    "unkernel_fs_delete",
+    "unkernel_server",
+    "unkernel_open_url",
+    "unkernel_guest_exec"
+  ],
+  "createdBy": "agent",
+  "createdAt": 1798135000118,
+  "updatedAt": 1798135000118
+}

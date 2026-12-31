@@ -1,0 +1,33 @@
+{
+  "name": "infinity-agent",
+  "version": "1.9.0",
+  "description": "INFINITY-AGENT — локальный AI-агент: куратор (архив инструментов/навыков, работа с памятью, супервизор сессий), слэш-команды (/goal, /plan, /compact, /btw…), несколько моделей и профилей, память SQLite/HRR/embeddings, инструменты, MCP, разрешения и аудит, Electron dock-панель",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node server.js",
+    "dock": "electron electron/main.js",
+    "test": "node test/smoke.js && node --test test/unit.test.js",
+    "test:unit": "node --test test/unit.test.js",
+    "test:e2e": "node test/e2e-profiles.js && node test/e2e-commands.js && node test/e2e-curator.js",
+    "test:e2e:profiles": "node test/e2e-profiles.js",
+    "test:e2e:commands": "node test/e2e-commands.js",
+    "test:e2e:curator": "node test/e2e-curator.js",
+    "start:safe": "node server.js --safe-mode",
+    "mcp": "node scripts/mcp-server.js",
+    "acp": "node scripts/acp-server.js",
+    "rl": "node scripts/rl-run.js",
+    "build:icons": "node scripts/make-icons.js",
+    "build:deps": "node scripts/prepare-runtime.js all",
+    "build:exe": "node scripts/build.js exe",
+    "build:appimage": "node scripts/build.js appimage",
+    "build:all": "node scripts/build.js all",
+    "verify:build": "node scripts/verify-build.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "electron": "^44.7.0"
+  },
+  "license": "MIT"
+}

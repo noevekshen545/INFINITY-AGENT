@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>INFINITY-AGENT — первый запуск</title>
+  <link rel="stylesheet" href="/welcome.css">
+</head>
+<body class="w-body">
+  <div class="w-app">
+    <header class="w-header">
+      <div class="w-brand">
+        <span class="w-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>
+        </span>
+        <div class="w-brand-text">
+          <b>INFINITY-AGENT</b>
+          <span data-i18n="headerTag">Первый запуск</span>
+        </div>
+      </div>
+      <div class="w-header-meta">
+        <span class="w-header-dot"></span>
+        <span data-i18n="headerSetup">Быстрая настройка перед началом работы</span>
+      </div>
+    </header>
+
+    <main class="w-main">
+      <aside class="w-hero">
+        <div class="w-hero-glow" aria-hidden="true"></div>
+        <div class="w-hero-badge" data-i18n="heroBadge">Локальный AI-агент</div>
+        <h1 data-i18n="heroTitle">Добро пожаловать в INFINITY-AGENT</h1>
+        <p class="w-hero-text" data-i18n="heroText">Осталось несколько шагов: выбери оформление, язык и подключи модель. Всё можно изменить позже в настройках.</p>
+        <ul class="w-features">
+          <li>
+            <span class="w-feat-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></span>
+            <div><b data-i18n="feat1Title">Агент с инструментами</b><span data-i18n="feat1Text">Файлы, терминал, браузер, память и собственные навыки</span></div>
+          </li>
+          <li>
+            <span class="w-feat-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="2.6"/><path d="M4 5v6c0 1.4 3.6 2.6 8 2.6s8-1.2 8-2.6V5"/><path d="M4 11v6c0 1.4 3.6 2.6 8 2.6s8-1.2 8-2.6v-6"/></svg></span>
+            <div><b data-i18n="feat2Title">Память и знания</b><span data-i18n="feat2Text">Долговременная память, граф знаний и библиотека книг</span></div>
+          </li>
+          <li>
+            <span class="w-feat-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5"/></svg></span>
+            <div><b data-i18n="feat3Title">Локально и приватно</b><span data-i18n="feat3Text">Данные, сессии и настройки хранятся на этом компьютере</span></div>
+          </li>
+        </ul>
+        <div class="w-hero-foot">
+          <span data-i18n="heroVersionLabel">Версия</span>
+          <b id="wVersion">1.9.0</b>
+        </div>
+      </aside>
+
+      <section class="w-content">
+        <div class="w-content-inner" id="wContentScroll">
+          <section class="w-card" aria-labelledby="wAppearanceTitle">
+            <div class="w-card-head">
+              <span class="w-num">1</span>
+              <div>
+                <h2 id="wAppearanceTitle" data-i18n="secAppearance">Оформление</h2>
+                <p data-i18n="secAppearanceHint">Выбери тему и язык интерфейса — изменения применяются сразу.</p>
+              </div>
+            </div>
+
+            <div class="w-field-label" data-i18n="themeLabel">Тема</div>
+            <div class="w-theme-grid" id="wThemeGroup" role="radiogroup" aria-label="Theme">
+              <button type="button" class="w-theme-card" data-theme-choice="light" role="radio" aria-checked="false">
+                <span class="w-theme-preview light" aria-hidden="true">
+                  <span class="tl"><i></i><i></i><i></i></span>
+                  <span class="tc"><i class="tc-line"></i><i class="tc-line short"></i><i class="tc-btn"></i></span>
+                </span>
+                <span class="w-theme-meta"><b data-i18n="themeLight">Светлая</b><em data-i18n="themeLightHint">Чистая и дневная</em></span>
+                <span class="w-radio-dot" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="w-theme-card" data-theme-choice="dark" role="radio" aria-checked="false">
+                <span class="w-theme-preview dark" aria-hidden="true">
+                  <span class="tl"><i></i><i></i><i></i></span>
+                  <span class="tc"><i class="tc-line"></i><i class="tc-line short"></i><i class="tc-btn"></i></span>
+                </span>
+                <span class="w-theme-meta"><b data-i18n="themeDark">Тёмная</b><em data-i18n="themeDarkHint">Мягкая для глаз</em></span>
+                <span class="w-radio-dot" aria-hidden="true"></span>
+              </button>
+            </div>
+
+            <div class="w-field-label" data-i18n="langLabel">Язык интерфейса</div>
+            <div class="w-lang-grid" id="wLangGroup" role="radiogroup" aria-label="Language">
+              <button type="button" class="w-lang-card" data-lang-choice="ru" role="radio" aria-checked="false">
+                <span class="w-lang-badge">RU</span>
+                <span class="w-lang-meta"><b data-i18n="langRuName">Русский</b><em data-i18n="langRuSub">Russian</em></span>
+                <span class="w-radio-dot" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="w-lang-card" data-lang-choice="en" role="radio" aria-checked="false">
+                <span class="w-lang-badge">EN</span>
+                <span class="w-lang-meta"><b data-i18n="langEnName">English</b><em data-i18n="langEnSub">Английский</em></span>
+                <span class="w-radio-dot" aria-hidden="true"></span>
+              </button>
+            </div>
+          </section>
+
+          <section class="w-card" aria-labelledby="wModelTitle" id="wModelCard">
+            <div class="w-card-head">
+              <span class="w-num">2</span>
+              <div>
+                <h2 id="wModelTitle" data-i18n="secModel">Подключение модели</h2>
+                <p data-i18n="secModelHint">Укажи OpenAI-совместимый API — локальный движок или облачный сервис.</p>
+              </div>
+            </div>
+
+            <div class="w-existing hidden" id="wExistingBlock">
+              <div class="w-field-label" data-i18n="existingLabel">Сохранённые модели</div>
+              <div class="w-model-list" id="wModelList" role="radiogroup" aria-label="Saved models"></div>
+            </div>
+
+            <div class="w-divider" id="wModelDivider"><span data-i18n="orNew">или добавь новую модель</span></div>
+
+            <div class="w-presets-wrap">
+              <span class="w-presets-label" data-i18n="presetsLabel">Быстрый выбор</span>
+              <div class="w-presets" id="wPresets"></div>
+            </div>
+
+            <div class="w-type-seg" id="wTypeSeg" role="radiogroup" aria-label="Model type">
+              <button type="button" class="w-type-btn" data-type="local" role="radio" aria-checked="false">
+                <span class="w-type-ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h8v8H8zM12 1v2M12 21v2M1 12h2M21 12h2"/></svg></span>
+                <span><b data-i18n="typeLocal">Локальная</b><em data-i18n="typeLocalHint">Свой движок на этом ПК</em></span>
+              </button>
+              <button type="button" class="w-type-btn" data-type="cloud" role="radio" aria-checked="false">
+                <span class="w-type-ic"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .5-8.96A6 6 0 0 0 6.3 8.6 4.5 4.5 0 0 0 7 19z"/></svg></span>
+                <span><b data-i18n="typeCloud">Облачная</b><em data-i18n="typeCloudHint">API по интернету</em></span>
+              </button>
+            </div>
+
+            <div class="w-form-grid">
+              <label class="w-field">
+                <span data-i18n="fieldName">Название (необязательно)</span>
+                <input type="text" id="wName" maxlength="60" autocomplete="off" spellcheck="false" data-i18n-placeholder="phName" placeholder="Например: GPT-4o mini">
+              </label>
+              <label class="w-field">
+                <span data-i18n="fieldModel">ID модели</span>
+                <input type="text" id="wModel" autocomplete="off" spellcheck="false" data-i18n-placeholder="phModel" placeholder="Например: gpt-4o-mini или qwen2.5:7b">
+              </label>
+              <label class="w-field w-span2">
+                <span data-i18n="fieldBaseUrl">Адрес API (OpenAI-совместимый)</span>
+                <input type="text" id="wBaseUrl" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com">
+              </label>
+              <label class="w-field w-span2">
+                <span data-i18n="fieldApiKey">API-ключ</span>
+                <span class="w-key-wrap">
+                  <input type="password" id="wApiKey" autocomplete="off" spellcheck="false" data-i18n-placeholder="phApiKey" placeholder="Необязательно для локального движка">
+                  <button type="button" class="w-key-eye" id="wToggleKey" data-i18n-title="keyShow" title="Показать ключ" aria-label="Показать ключ">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </span>
+                <em class="w-field-hint" id="wApiKeyHint" data-i18n="apiKeyHint">Для облачных сервисов обычно нужен ключ; для локального движка можно оставить пустым.</em>
+              </label>
+            </div>
+
+            <div class="w-form-actions">
+              <button type="button" class="w-btn" id="wBtnTest">
+                <span class="w-spin hidden" aria-hidden="true"></span>
+                <span data-i18n="btnTest">Проверить подключение</span>
+              </button>
+              <button type="button" class="w-btn primary" id="wBtnAdd">
+                <span class="w-spin hidden" aria-hidden="true"></span>
+                <span data-i18n="btnAdd">Сохранить и подключить</span>
+              </button>
+            </div>
+            <div class="w-status hidden" id="wFormStatus" role="status" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <footer class="w-finish">
+          <div class="w-finish-text">
+            <b id="wFinishTitle" data-i18n="finishTitle">Почти готово</b>
+            <span id="wFinishHint" data-i18n="finishHintEmpty">Подключи модель или пропусти этот шаг — можно настроить позже в «Настройках».</span>
+          </div>
+          <div class="w-finish-actions">
+            <button type="button" class="w-btn w-btn-lg w-btn-skip" id="wBtnSkip">
+              <span data-i18n="skipBtn">Пропустить подключение модели</span>
+            </button>
+            <button type="button" class="w-btn primary w-btn-lg" id="wBtnFinish" disabled>
+              <span class="w-spin hidden" aria-hidden="true"></span>
+              <span id="wBtnFinishLabel" data-i18n="finishBtn">Начать работу</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </footer>
+      </section>
+    </main>
+  </div>
+  <div class="w-toast hidden" id="wToast" role="status" aria-live="polite"></div>
+  <script src="/welcome.js"></script>
+</body>
+</html>

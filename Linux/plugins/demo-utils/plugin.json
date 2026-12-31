@@ -1,0 +1,11 @@
+{
+  "name": "demo-utils",
+  "version": "1.0.0",
+  "description": "Демонстрационный плагин по общему стандарту: манифест plugin.json + инструменты в .js-файлах",
+  "author": "INFINITY-AGENT",
+  "tools": [
+    "tools.js"
+  ],
+  "enabled": false,
+  "updatedAt": 1798117770590
+}
