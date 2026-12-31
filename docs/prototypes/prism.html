@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism — Карта кода · прототип</title>
+<link rel="stylesheet" href="prism.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">∞</div>
+      <div>
+        <div class="brand-title">INFINITY-AGENT <span>/ Карта кода</span></div>
+        <div class="brand-sub" id="workspace"></div>
+      </div>
+    </div>
+    <div class="proto-badge">Prism · прототип 3-го режима</div>
+    <div class="top-actions">
+      <label class="search">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Поиск файла или символа…" autocomplete="off" spellcheck="false">
+        <span class="search-chip" id="searchChip" hidden></span>
+      </label>
+      <button class="ghost" id="themeBtn" type="button" title="Переключить тему">☾ Тёмная</button>
+      <a class="ghost" href="orbit.html">← Orbit</a>
+      <a class="ghost" href="index.html">Выбор</a>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="left-col">
+      <div class="stage-toolbar">
+        <div id="stats" style="display:flex;gap:7px;flex-wrap:wrap"></div>
+        <span class="toolbar-note">колонки — папки · карточки — файлы · ленты — ссылки на символы</span>
+      </div>
+      <div class="columns-scroll" id="columnsScroll">
+        <div class="columns-track" id="columnsTrack">
+          <svg class="ribbon-layer" id="ribbonSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+      </div>
+    </section>
+    <aside class="inspector" id="inspector"></aside>
+  </main>
+</div>
+<div class="tooltip" id="tip"></div>
+<script src="code-map-data.js"></script>
+<script>
+(function () {
+  'use strict';
+  const DATA = window.CODE_MAP_DATA || { nodes: [], links: [], keySymbols: [], stats: {} };
+  const NS = 'http://www.w3.org/2000/svg';
+  const PALETTE = ['#5aa7ff', '#38d39f', '#ffb454', '#b388ff', '#ff6b9d', '#4dd8e6', '#ff8f6b', '#ffe066', '#2dd4bf', '#818cf8', '#f472b6', '#a3e635'];
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
+  const bytes = (n) => { const v = Number(n) || 0; return v < 1024 ? v + ' Б' : v < 1048576 ? (v / 1024).toFixed(1) + ' КБ' : (v / 1048576).toFixed(1) + ' МБ'; };
+  const nodes = DATA.nodes || [];
+  const links = DATA.links || [];
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const state = { query: '', selected: '', hover: '', theme: 'dark' };
+
+  const folderMap = new Map();
+  for (const n of nodes) {
+    const f = n.topDir || '(root)';
+    if (!folderMap.has(f)) folderMap.set(f, { name: f, nodes: [], value: 0 });
+    const g = folderMap.get(f); g.nodes.push(n); g.value += Math.max(1, Number(n.score) || 0);
+  }
+  const folders = Array.from(folderMap.values()).sort((a, b) => b.value - a.value);
+  folders.forEach((f, i) => { f.color = PALETTE[i % PALETTE.length]; f.nodes.sort((a, b) => (b.score || 0) - (a.score || 0)); });
+  const folderColor = new Map(folders.map((f) => [f.name, f.color]));
+  const colorOf = (n) => folderColor.get(n.topDir || '(root)') || PALETTE[0];
+  const cardEls = new Map();
+  const ribbonEls = [];
+
+  function renderChrome() {
+    const s = DATA.stats || {};
+    $('#workspace').textContent = (DATA.workspace || 'workspace') + ' · Prism';
+    $('#stats').innerHTML =
+      `<span class="stat"><b>${fmt(s.files || nodes.length)}</b> файлов в индексе</span>` +
+      `<span class="stat"><b>${fmt(s.symbols || 0)}</b> символов</span>` +
+      `<span class="stat"><b>${fmt(nodes.length)}</b> карточек</span>` +
+      `<span class="stat"><b>${fmt(links.length)}</b> связей</span>` +
+      `<span class="stat">ветка <b>${esc(s.branch || '—')}</b></span>`;
+  }
+
+  function renderColumns() {
+    const track = $('#columnsTrack');
+    track.querySelectorAll('.column').forEach((el) => el.remove());
+    cardEls.clear();
+    for (const f of folders) {
+      const col = document.createElement('section');
+      col.className = 'column';
+      col.style.setProperty('--col-color', f.color);
+      col.innerHTML = `<div class="col-head"><span class="col-dot"></span><span class="col-name">${esc(f.name)}</span><span class="col-count">${f.nodes.length}</span></div><div class="col-cards"></div>`;
+      const cards = col.querySelector('.col-cards');
+      for (const n of f.nodes) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'card';
+        b.dataset.id = n.id;
+        const syms = (n.symbols || []).slice(0, 2).map((s) => s.name).join(', ');
+        b.innerHTML = `<span class="c-name">${esc(n.name || n.path)}</span>` +
+          `<span class="c-meta"><b>${fmt(Math.round(Number(n.score) || 0))}</b><i></i><span>вх. ${n.incoming || 0}</span><i></i><span>исх. ${n.outgoing || 0}</span></span>` +
+          (syms ? `<span class="c-syms">${esc(syms)}</span>` : '');
+        b.title = `${n.path}\nважность ${fmt(n.score)} · ${n.lines || 0} строк · ${bytes(n.bytes)}`;
+        b.addEventListener('click', () => selectNode(n.id));
+        b.addEventListener('mouseenter', (ev) => { state.hover = n.id; applyHighlight(); showTip(n, ev); });
+        b.addEventListener('mousemove', moveTip);
+        b.addEventListener('mouseleave', () => { state.hover = ''; applyHighlight(); hideTip(); });
+        cards.appendChild(b);
+        cardEls.set(n.id, b);
+      }
+      track.appendChild(col);
+    }
+    requestAnimationFrame(() => requestAnimationFrame(drawRibbons));
+  }
+
+  function drawRibbons() {
+    const track = $('#columnsTrack');
+    const svg = $('#ribbonSvg');
+    if (!track || !svg) return;
+    const tr = track.getBoundingClientRect();
+    const width = Math.max(1, Math.ceil(track.scrollWidth));
+    const height = Math.max(1, Math.ceil(track.scrollHeight));
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.innerHTML = '';
+    ribbonEls.length = 0;
+    const rectOf = (id) => {
+      const el = cardEls.get(id);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left - tr.left, y: r.top - tr.top, w: r.width, h: r.height };
+    };
+    const maxW = Math.max(1, ...links.map((l) => Number(l.weight) || 1));
+    const sorted = links.slice().sort((a, b) => (Number(b.weight) || 0) - (Number(a.weight) || 0));
+    for (const l of sorted) {
+      const a = rectOf(l.source), b = rectOf(l.target);
+      if (!a || !b) continue;
+      const sameCol = Math.abs((a.x || 0) - (b.x || 0)) < 2;
+      let d, x1, y1, x2, y2;
+      if (sameCol) {
+        x1 = a.x + a.w; y1 = a.y + a.h / 2; x2 = b.x + b.w; y2 = b.y + b.h / 2;
+        const bend = 34 + Math.min(90, Math.abs(y2 - y1) * 0.18);
+        d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + bend).toFixed(1)} ${y1.toFixed(1)}, ${(x2 + bend).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      } else {
+        x1 = a.x < b.x ? a.x + a.w : a.x;
+        x2 = a.x < b.x ? b.x : b.x + b.w;
+        y1 = a.y + a.h / 2; y2 = b.y + b.h / 2;
+        const dx = Math.max(44, Math.abs(x2 - x1) * 0.46);
+        const c1 = x1 + (a.x < b.x ? dx : -dx);
+        const c2 = x2 + (a.x < b.x ? -dx : dx);
+        d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${c1.toFixed(1)} ${y1.toFixed(1)}, ${c2.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      }
+      const sNode = nodeById.get(l.source);
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('class', 'ribbon');
+      path.setAttribute('d', d);
+      path.setAttribute('stroke', sNode ? colorOf(sNode) : '#7fb2ff');
+      path.setAttribute('stroke-width', (0.8 + Math.log2((Number(l.weight) || 1) + 1) * 0.75).toFixed(2));
+      path.setAttribute('opacity', (0.11 + 0.27 * ((Number(l.weight) || 1) / maxW)).toFixed(3));
+      svg.appendChild(path);
+      ribbonEls.push({ el: path, source: l.source, target: l.target, weight: Number(l.weight) || 1 });
+    }
+    applyHighlight();
+  }
+
+  function applyHighlight() {
+    const q = state.query.trim().toLowerCase();
+    const focus = state.selected || state.hover;
+    const matched = new Set();
+    if (q) for (const n of nodes) {
+      const hay = `${n.path} ${n.name} ${n.dir} ${(n.symbols || []).map((s) => s.name).join(' ')}`.toLowerCase();
+      if (hay.includes(q)) matched.add(n.id);
+    }
+    const neighbors = new Set();
+    if (focus && !q) {
+      neighbors.add(focus);
+      for (const l of links) {
+        if (l.source === focus) neighbors.add(l.target);
+        if (l.target === focus) neighbors.add(l.source);
+      }
+    }
+    for (const n of nodes) {
+      const el = cardEls.get(n.id);
+      if (!el) continue;
+      el.classList.toggle('selected', n.id === state.selected);
+      let dim = false;
+      if (q) dim = !matched.has(n.id);
+      else if (focus) dim = !neighbors.has(n.id);
+      el.classList.toggle('dimmed', dim);
+    }
+    for (const r of ribbonEls) {
+      r.el.classList.remove('hot', 'dim');
+      if (q) {
+        const ok = matched.has(r.source) || matched.has(r.target);
+        r.el.classList.toggle('hot', ok && !focus);
+        r.el.classList.toggle('dim', !ok);
+      } else if (focus) {
+        const hot = r.source === focus || r.target === focus;
+        r.el.classList.toggle('hot', hot);
+        r.el.classList.toggle('dim', !hot);
+      }
+    }
+  }
+
+  function selectNode(id) {
+    state.selected = id || '';
+    applyHighlight();
+    renderInspector();
+  }
+
+  function showTip(n, ev) {
+    const tip = $('#tip');
+    tip.innerHTML = `<b>${esc(n.path)}</b>${esc((n.topDir || '(root)') + ' · важность ' + fmt(n.score) + ' · вх. ' + (n.incoming || 0) + ' / исх. ' + (n.outgoing || 0))}${n.symbols && n.symbols.length ? '\n' + esc(n.symbols.slice(0, 5).map((s) => s.name).join(', ')) : ''}`;
+    tip.style.display = 'block';
+    moveTip(ev);
+  }
+  function moveTip(ev) {
+    const tip = $('#tip');
+    if (!tip) return;
+    tip.style.left = Math.max(8, Math.min(window.innerWidth - 190, ev.clientX + 14)) + 'px';
+    tip.style.top = Math.max(8, Math.min(window.innerHeight - 84, ev.clientY + 14)) + 'px';
+  }
+  function hideTip() { const tip = $('#tip'); if (tip) tip.style.display = 'none'; }
+
+  function renderInspector() {
+    const box = $('#inspector');
+    if (!box) return;
+    const node = state.selected ? nodeById.get(state.selected) : null;
+    if (!node) {
+      const foldersHtml = folders.map((f) => `<span class="badge"><i style="background:${f.color}"></i>${esc(f.name)} · ${f.nodes.length}</span>`).join('');
+      const key = (DATA.keySymbols || []).slice(0, 8).map((k) => `<div class="link-row" data-select-path="${esc(k.path)}"><span class="dir">ƒ</span><code>${esc(k.name)}</code><em>${esc(k.path.split('/').pop() || '')} · ${k.ext || 0}</em></div>`).join('');
+      box.innerHTML =
+        `<div class="insp-kicker">Prism · прототип</div>` +
+        `<div class="insp-title">Архитектурные слои</div>` +
+        `<div class="insp-path">${esc(DATA.workspace || 'workspace')} · папки → файлы → связи</div>` +
+        `<div class="desc">Файлы сгруппированы в колонки по верхним папкам, карточки отсортированы по важности, а ленты между ними показывают, кто ссылается на символы кого. Удобно для больших репозиториев: структура читается как архитектурная схема, а не как клубок.</div>` +
+        `<h4 style="margin-top:14px">Папки <em>${folders.length}</em></h4><div class="chips" style="gap:5px">${foldersHtml}</div>` +
+        (key ? `<h4>Ключевые символы <em>клик — выбрать файл</em></h4><div class="link-list">${key}</div>` : '') +
+        `<div class="desc" style="margin-top:14px;font-size:11px;color:var(--faint)">Клик по карточке — детали и связи. Наведение — подсветка соседних файлов и лент.</div>`;
+      box.querySelectorAll('[data-select-path]').forEach((el) => el.addEventListener('click', () => { if (nodeById.has(el.getAttribute('data-select-path'))) selectNode(el.getAttribute('data-select-path')); }));
+      return;
+    }
+    const color = colorOf(node);
+    const incoming = links.filter((l) => l.target === node.id).sort((a, b) => b.weight - a.weight).slice(0, 12);
+    const outgoing = links.filter((l) => l.source === node.id).sort((a, b) => b.weight - a.weight).slice(0, 12);
+    const syms = (node.symbols || []).slice(0, 12).map((s) => `<button type="button" class="chip" data-sym="${esc(s.name)}">${esc(s.name)}<em>${s.refs || 0}</em></button>`).join('');
+    const rows = (list, dir) => list.map((l) => {
+      const otherId = dir === 'in' ? l.source : l.target;
+      const o = nodeById.get(otherId);
+      const s = (l.symbols || []).slice(0, 2).map((x) => x.name).join(', ');
+      return `<button type="button" class="link-row" data-goto="${esc(otherId)}" title="${esc(otherId)}${s ? '\n' + esc(s) : ''}"><span class="dir">${dir === 'in' ? '←' : '→'}</span><code>${esc((o && o.name) || otherId)}</code><em>${l.weight}${s ? ' · ' + esc(s.split(',')[0]) : ''}</em></button>`;
+    }).join('');
+    box.innerHTML =
+      `<div class="insp-head"><div><div class="insp-kicker">Файл · #${node.rank || '?'}</div><div class="insp-title">${esc(node.name || node.path)}</div></div><span class="badge"><i style="background:${color}"></i>${esc(node.topDir || '(root)')}</span></div>` +
+      `<div class="insp-path">${esc(node.path)}</div>` +
+      `<div class="kv"><span>Важность</span><b>${fmt(node.score)}</b><span>Строк / размер</span><b>${fmt(node.lines)} · ${bytes(node.bytes)}</b><span>Входящие / исходящие</span><b>${fmt(node.incoming)} / ${fmt(node.outgoing)}</b><span>Символов</span><b>${fmt((node.symbols || []).length)}</b></div>` +
+      `<button type="button" class="open-btn" id="openFileBtn">Открыть файл в редакторе</button>` +
+      `<button type="button" class="reset-link" id="resetSel">← Сбросить выбор</button>` +
+      (syms ? `<h4>Символы файла <em>поиск по клику</em></h4><div class="chips">${syms}</div>` : '') +
+      (incoming.length ? `<h4>Входящие связи <em>${incoming.length}</em></h4><div class="link-list">${rows(incoming, 'in')}</div>` : '') +
+      (outgoing.length ? `<h4>Исходящие связи <em>${outgoing.length}</em></h4><div class="link-list">${rows(outgoing, 'out')}</div>` : '') +
+      (!incoming.length && !outgoing.length ? `<div class="empty-side" style="margin-top:14px">Изолированный файл: связей с другими файлами в выборке нет.</div>` : '');
+    box.querySelector('#resetSel')?.addEventListener('click', () => selectNode(''));
+    box.querySelector('#openFileBtn')?.addEventListener('click', () => { alert('Прототип: в приложении откроет ' + node.path + ' в редакторе кода / просмотрщике.'); });
+    box.querySelectorAll('[data-goto]').forEach((el) => el.addEventListener('click', () => selectNode(el.getAttribute('data-goto'))));
+    box.querySelectorAll('[data-sym]').forEach((el) => el.addEventListener('click', () => { const inp = $('#search'); if (inp) inp.value = el.getAttribute('data-sym'); updateSearch(); }));
+  }
+
+  function updateSearch() {
+    const inp = $('#search');
+    state.query = String(inp ? inp.value : '').trim();
+    const chip = $('#searchChip');
+    if (chip) {
+      if (state.query) {
+        const q = state.query.toLowerCase();
+        const c = nodes.filter((n) => `${n.path} ${n.name} ${(n.symbols || []).map((s) => s.name).join(' ')}`.toLowerCase().includes(q)).length;
+        chip.textContent = String(c); chip.hidden = false;
+      } else chip.hidden = true;
+    }
+    applyHighlight();
+  }
+
+  $('#search')?.addEventListener('input', updateSearch);
+  $('#themeBtn')?.addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = state.theme;
+    $('#themeBtn').textContent = state.theme === 'dark' ? '☾ Тёмная' : '☀ Светлая';
+  });
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawRibbons, 120); });
+
+  renderChrome();
+  renderColumns();
+  renderInspector();
+})();
+</script>
+</body>
+</html>

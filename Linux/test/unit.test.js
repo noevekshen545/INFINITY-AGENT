@@ -9356,6 +9356,10 @@ test('UI и API новых возможностей: настройки, пан�
   assert.ok(app.includes('function openCodeMapModal(') && app.includes("$('#btnBrowserCodeMap')?.addEventListener('click', openCodeMapModal)"), 'кнопка карты кода в браузере');
   const cmJs = fs.readFileSync(path.join(ROOT, 'public', 'code-map-graph.js'), 'utf8');
   assert.ok(cmJs.includes('class CodeMapGraphView') && cmJs.includes('_renderTreemap') && cmJs.includes('exportSvgFile'), 'модуль визуализации карты кода');
+  assert.ok(html.includes('data-cm-mode="orbit"') && html.includes('data-cm-mode="prism"') && html.includes('id="cmPrism"') && html.includes('id="cmPrismRibbons"'), 'HTML режимов Орбита/Призма');
+  assert.ok(cmJs.includes('_renderOrbit') && cmJs.includes('_renderPrism') && cmJs.includes('_drawPrismRibbons') && cmJs.includes('cm-orbit-node') && cmJs.includes('cm-prism-card') && cmJs.includes('_exportPrismSvgMarkup'), 'режимы Орбита и Призма в модуле карты кода');
+  const cmCss = fs.readFileSync(path.join(ROOT, 'public', 'style.css'), 'utf8');
+  assert.ok(cmCss.includes('.cm-orbit-node') && cmCss.includes('.cm-prism-card') && cmCss.includes('.cm-prism-ribbon'), 'стили режимов Орбита и Призма');
   assert.ok(srv.includes('/api/code-index/graph') && fs.readFileSync(path.join(ROOT, 'src', 'code-index.js'), 'utf8').includes('async repoGraph('), 'API графа кода');
 });
 

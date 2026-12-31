@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit — Карта кода · прототип</title>
+<link rel="stylesheet" href="orbit.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">∞</div>
+      <div>
+        <div class="brand-title">INFINITY-AGENT <span>/ Карта кода</span></div>
+        <div class="brand-sub" id="workspace"></div>
+      </div>
+    </div>
+    <div class="proto-badge">Orbit · прототип 3-го режима</div>
+    <div class="top-actions">
+      <label class="search">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Поиск файла или символа…" autocomplete="off" spellcheck="false">
+        <span class="search-chip" id="searchChip" hidden></span>
+      </label>
+      <button class="ghost" id="themeBtn" type="button" title="Переключить тему">☾ Тёмная</button>
+      <a class="ghost" href="prism.html">Prism →</a>
+      <a class="ghost" href="index.html">Выбор</a>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="stage-wrap" id="stage">
+      <div class="stats" id="stats"></div>
+      <svg id="orbitSvg" viewBox="0 0 1120 760" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="tooltip" id="tip"></div>
+      <div class="legend" id="legend"></div>
+      <div class="hint">Колесо — масштаб · перетаскивание — панорама · клик по файлу — детали</div>
+    </section>
+    <aside class="inspector" id="inspector"></aside>
+  </main>
+</div>
+<script src="code-map-data.js"></script>
+<script>
+(function () {
+  'use strict';
+  const DATA = window.CODE_MAP_DATA || { nodes: [], links: [], keySymbols: [], stats: {} };
+  const NS = 'http://www.w3.org/2000/svg';
+  const W = 1120, H = 760, CX = W / 2, CY = H / 2, R = 272;
+  const PALETTE = ['#5aa7ff', '#38d39f', '#ffb454', '#b388ff', '#ff6b9d', '#4dd8e6', '#ff8f6b', '#ffe066', '#2dd4bf', '#818cf8', '#f472b6', '#a3e635'];
+  const $ = (s) => document.querySelector(s);
+  const svgEl = (tag, attrs) => {
+    const el = document.createElementNS(NS, tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null) continue;
+      if (k === 'text') el.textContent = v; else el.setAttribute(k, String(v));
+    }
+    return el;
+  };
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
+  const bytes = (n) => { const v = Number(n) || 0; return v < 1024 ? v + ' Б' : v < 1048576 ? (v / 1024).toFixed(1) + ' КБ' : (v / 1048576).toFixed(1) + ' МБ'; };
+  const nodes = DATA.nodes || [];
+  const links = DATA.links || [];
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const state = { query: '', selected: '', hover: '', k: 1, x: 0, y: 0, pan: null, drag: null, theme: 'dark' };
+
+  // Цвета папок: крупные папки получают свои цвета
+  const folderMap = new Map();
+  for (const n of nodes) {
+    const f = n.topDir || '(root)';
+    if (!folderMap.has(f)) folderMap.set(f, { name: f, nodes: [], value: 0 });
+    const g = folderMap.get(f); g.nodes.push(n); g.value += Math.max(1, Number(n.score) || 0);
+  }
+  const folders = Array.from(folderMap.values()).sort((a, b) => b.value - a.value);
+  folders.forEach((f, i) => { f.color = PALETTE[i % PALETTE.length]; f.nodes.sort((a, b) => (b.score || 0) - (a.score || 0)); });
+  const folderColor = new Map(folders.map((f) => [f.name, f.color]));
+  const colorOf = (n) => folderColor.get(n.topDir || '(root)') || PALETTE[0];
+
+  // Радиальная раскладка: дуги папок по кругу, файлы внутри дуги, чередование двух радиусов
+  const gap = 0.045;
+  const usable = Math.PI * 2 - gap * folders.length;
+  const totalValue = folders.reduce((a, f) => a + f.value, 0) || 1;
+  let angle = -Math.PI / 2 + gap / 2;
+  const maxScore = Math.max(1, ...nodes.map((n) => Number(n.score) || 0));
+  for (const f of folders) {
+    const span = usable * (f.value / totalValue);
+    f.a0 = angle; f.a1 = angle + span; f.mid = angle + span / 2;
+    f.nodes.forEach((n, i) => {
+      const t = f.nodes.length === 1 ? 0.5 : i / (f.nodes.length - 1);
+      const a = f.a0 + 0.02 + t * Math.max(0.01, span - 0.04);
+      const rad = R - (i % 2) * 34;
+      n._a = a; n._r = rad;
+      n._x = CX + Math.cos(a) * rad; n._y = CY + Math.sin(a) * rad;
+      const ratio = Math.sqrt(Math.max(0, Number(n.score) || 0) / maxScore);
+      n._rad = 5.2 + ratio * 9.6;
+    });
+    angle += span + gap;
+  }
+
+  function arcPath(r, a0, a1) {
+    const x0 = CX + Math.cos(a0) * r, y0 = CY + Math.sin(a0) * r;
+    const x1 = CX + Math.cos(a1) * r, y1 = CY + Math.sin(a1) * r;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  }
+
+  const svg = $('#orbitSvg');
+  let viewport, edgeEls = [], nodeEls = new Map(), labelEls = new Map();
+  const labelCandidates = new Set(nodes.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 12).map((n) => n.id));
+  for (const n of nodes) if (n.incoming >= 3) labelCandidates.add(n.id);
+
+  function render() {
+    svg.innerHTML = '';
+    const defs = svgEl('defs');
+    defs.innerHTML = '<radialGradient id="centerGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#4d9fff" stop-opacity=".28"/><stop offset="100%" stop-color="#4d9fff" stop-opacity="0"/></radialGradient>';
+    svg.appendChild(defs);
+    viewport = svgEl('g', { class: 'viewport' });
+    svg.appendChild(viewport);
+    // фоновые окружности и центр
+    viewport.appendChild(svgEl('circle', { class: 'orbit-grid solid', cx: CX, cy: CY, r: R + 55 }));
+    viewport.appendChild(svgEl('circle', { class: 'orbit-grid', cx: CX, cy: CY, r: R - 34 }));
+    viewport.appendChild(svgEl('circle', { class: 'orbit-grid', cx: CX, cy: CY, r: R }));
+    viewport.appendChild(svgEl('circle', { cx: CX, cy: CY, r: 128, fill: 'url(#centerGlow)' }));
+    const sg = svgEl('g');
+    viewport.appendChild(sg);
+    // дуги папок
+    folders.forEach((f, fi) => {
+      const span = f.a1 - f.a0;
+      sg.appendChild(svgEl('path', { class: 'folder-arc', d: arcPath(R + 25, f.a0, f.a1), stroke: f.color }));
+      const lr = R + (fi % 2 === 0 ? 56 : 80);
+      const lx = CX + Math.cos(f.mid) * lr, ly = CY + Math.sin(f.mid) * lr;
+      const anchor = Math.cos(f.mid) >= -0.15 ? 'start' : 'end';
+      const label = svgEl('text', { class: 'folder-label', x: lx, y: ly, fill: f.color, 'text-anchor': anchor, 'dominant-baseline': 'middle', text: f.name });
+      label.style.paintOrder = 'stroke'; label.style.stroke = 'var(--bg)'; label.style.strokeWidth = '3px'; label.style.strokeLinejoin = 'round';
+      sg.appendChild(label);
+      const count = svgEl('text', { class: 'folder-count', x: lx, y: ly + 13, 'text-anchor': anchor, text: `${f.nodes.length} файлов` });
+      if (span < 0.16) { label.setAttribute('opacity', '0'); count.setAttribute('opacity', '0'); }
+      sg.appendChild(count);
+    });
+    // центр
+    const totalLinks = links.length;
+    const totalFiles = (DATA.stats && DATA.stats.files) || nodes.length;
+    const center = svgEl('g');
+    center.appendChild(svgEl('circle', { class: 'center-disc', cx: CX, cy: CY, r: 84 }));
+    center.appendChild(svgEl('text', { class: 'center-big', x: CX, y: CY - 2, text: String(nodes.length) }));
+    center.appendChild(svgEl('text', { class: 'center-sub', x: CX, y: CY + 18, text: 'файлов на карте' }));
+    center.appendChild(svgEl('text', { class: 'center-small', x: CX, y: CY + 37, text: `${fmt(totalFiles)} в индексе · ${totalLinks} связей` }));
+    // рёбра (квадратичные кривые к центру)
+    const edgeLayer = svgEl('g', { class: 'edges' });
+    viewport.appendChild(edgeLayer);
+    const maxW = Math.max(1, ...links.map((l) => Number(l.weight) || 1));
+    const sortedLinks = links.slice().sort((a, b) => (Number(b.weight) || 0) - (Number(a.weight) || 0));
+    for (const l of sortedLinks) {
+      const s = nodeById.get(l.source), t = nodeById.get(l.target);
+      if (!s || !t) continue;
+      const path = svgEl('path', {
+        class: 'edge', d: `M ${s._x.toFixed(1)} ${s._y.toFixed(1)} Q ${CX} ${CY} ${t._x.toFixed(1)} ${t._y.toFixed(1)}`,
+        stroke: colorOf(s), 'stroke-width': (0.65 + Math.log2((Number(l.weight) || 1) + 1) * 0.55).toFixed(2),
+        opacity: (0.055 + 0.16 * ((Number(l.weight) || 1) / maxW)).toFixed(3),
+      });
+      edgeLayer.appendChild(path);
+      edgeEls.push({ el: path, source: l.source, target: l.target, weight: Number(l.weight) || 1 });
+    }
+    viewport.appendChild(center);
+    // узлы
+    const nodeLayer = svgEl('g', { class: 'nodes' });
+    viewport.appendChild(nodeLayer);
+    for (const n of nodes) {
+      const g = svgEl('g', { class: 'node', 'data-id': n.id, transform: `translate(${n._x.toFixed(2)} ${n._y.toFixed(2)})` });
+      const halo = svgEl('circle', { class: 'halo', r: n._rad + 5, stroke: colorOf(n) });
+      const dot = svgEl('circle', { class: 'dot', r: n._rad, fill: colorOf(n) });
+      g.appendChild(halo); g.appendChild(dot);
+      g.addEventListener('click', (ev) => { ev.stopPropagation(); selectNode(n.id); });
+      g.addEventListener('mouseenter', (ev) => { state.hover = n.id; applyHighlight(); showTip(n, ev); });
+      g.addEventListener('mousemove', (ev) => moveTip(ev));
+      g.addEventListener('mouseleave', () => { state.hover = ''; applyHighlight(); hideTip(); });
+      nodeLayer.appendChild(g);
+      nodeEls.set(n.id, g);
+    }
+    // подписи топ-файлов снаружи
+    const labelLayer = svgEl('g', { class: 'labels' });
+    viewport.appendChild(labelLayer);
+    for (const n of nodes) {
+      if (!labelCandidates.has(n.id)) continue;
+      const a = n._a;
+      const lr = R + 16;
+      const lx = CX + Math.cos(a) * lr, ly = CY + Math.sin(a) * lr;
+      const anchor = Math.cos(a) >= 0 ? 'start' : 'end';
+      const t = svgEl('text', { class: 'node-label', x: lx, y: ly, 'text-anchor': anchor, 'dominant-baseline': 'middle', text: n.name });
+      t.style.paintOrder = 'stroke'; t.style.stroke = 'var(--bg)'; t.style.strokeWidth = '3px'; t.style.strokeLinejoin = 'round';
+      labelLayer.appendChild(t);
+      labelEls.set(n.id, t);
+    }
+    applyTransform();
+    applyHighlight();
+  }
+
+  function applyTransform() {
+    if (viewport) viewport.setAttribute('transform', `translate(${state.x.toFixed(2)} ${state.y.toFixed(2)}) scale(${state.k.toFixed(3)})`);
+  }
+
+  function applyHighlight() {
+    const q = state.query.trim().toLowerCase();
+    const focus = state.selected || state.hover;
+    const matched = new Set();
+    if (q) for (const n of nodes) {
+      const hay = `${n.path} ${n.name} ${n.dir} ${(n.symbols || []).map((s) => s.name).join(' ')}`.toLowerCase();
+      if (hay.includes(q)) matched.add(n.id);
+    }
+    for (const n of nodes) {
+      const el = nodeEls.get(n.id);
+      if (!el) continue;
+      el.classList.toggle('selected', n.id === state.selected);
+      const dim = (q && !matched.has(n.id)) || (focus && focus !== n.id && !links.some((l) => (l.source === focus && l.target === n.id) || (l.target === focus && l.source === n.id)));
+      el.classList.toggle('dimmed', !!dim && !!q ? true : !!dim && !!focus);
+      const lbl = labelEls.get(n.id);
+      if (lbl) lbl.classList.toggle('dimmed', !!q && !matched.has(n.id));
+    }
+    for (const e of edgeEls) {
+      e.el.classList.remove('hot', 'dim');
+      if (q) {
+        const ok = matched.has(e.source) || matched.has(e.target);
+        e.el.classList.toggle('dim', !ok);
+        e.el.classList.toggle('hot', ok && !focus);
+      } else if (focus) {
+        const hot = e.source === focus || e.target === focus;
+        e.el.classList.toggle('hot', hot);
+        e.el.classList.toggle('dim', !hot);
+      }
+    }
+  }
+
+  function highlightEdgesFor(id) { state.hover = id; applyHighlight(); }
+
+  function selectNode(id) {
+    state.selected = id;
+    applyHighlight();
+    renderInspector();
+  }
+
+  function showTip(n, ev) {
+    const tip = $('#tip');
+    if (!tip) return;
+    tip.innerHTML = `<b>${esc(n.path)}</b>${esc((n.topDir || '(root)') + ' · важность ' + fmt(n.score) + ' · вх. ' + (n.incoming || 0) + ' / исх. ' + (n.outgoing || 0))}${n.symbols && n.symbols.length ? '\n' + esc(n.symbols.slice(0, 5).map((s) => s.name).join(', ')) : ''}`;
+    tip.style.display = 'block';
+    moveTip(ev);
+  }
+  function moveTip(ev) {
+    const tip = $('#tip');
+    const stage = $('#stage');
+    if (!tip || !stage) return;
+    const r = stage.getBoundingClientRect();
+    const maxX = r.width - 180, maxY = r.height - 80;
+    tip.style.left = Math.max(8, Math.min(maxX, ev.clientX - r.left + 14)) + 'px';
+    tip.style.top = Math.max(8, Math.min(maxY, ev.clientY - r.top + 14)) + 'px';
+  }
+  function hideTip() { const tip = $('#tip'); if (tip) tip.style.display = 'none'; }
+
+  function renderInspector() {
+    const box = $('#inspector');
+    if (!box) return;
+    const node = state.selected ? nodeById.get(state.selected) : null;
+    if (!node) {
+      const topFolders = folders.slice(0, 10).map((f) => `<span class="badge"><i style="background:${f.color}"></i>${esc(f.name)} · ${f.nodes.length}</span>`).join('');
+      const key = (DATA.keySymbols || []).slice(0, 8).map((k) => `<div class="link-row" data-select-path="${esc(k.path)}"><span class="dir">ƒ</span><code>${esc(k.name)}</code><em>${esc(k.path.split('/').pop() || '')} · ${k.ext || 0}</em></div>`).join('');
+      box.innerHTML =
+        `<div class="insp-kicker">Orbit · прототип</div>` +
+        `<div class="insp-title">Карта зависимостей</div>` +
+        `<div class="insp-path">${esc(DATA.workspace || 'workspace')} · файлы на орбите, связи — дуги через центр</div>` +
+        `<div class="desc">Каждая точка — файл, цвет — верхняя папка, размер — важность по связности. Клик по точке откроет символы и связи; наведение подсвечивает входящие и исходящие дуги. Это прототип третьего режима «Карты кода».</div>` +
+        `<div class="insp-head" style="margin-top:14px"><h4 style="margin:0">Папки</h4><em style="font-size:10px;color:var(--faint)">${folders.length}</em></div>` +
+        `<div class="chips" style="margin-top:6px">${topFolders}</div>` +
+        (key ? `<h4>Ключевые символы <em>клик — выбрать файл</em></h4><div class="link-list">${key}</div>` : '') +
+        `<div class="hint" style="position:static;display:inline-block;margin-top:14px">Совместимо со светлой и тёмной темой приложения</div>`;
+      box.querySelectorAll('[data-select-path]').forEach((el) => el.addEventListener('click', () => { const n = nodeById.get(el.getAttribute('data-select-path')); if (n) selectNode(n.id); }));
+      return;
+    }
+    const color = colorOf(node);
+    const incoming = links.filter((l) => l.target === node.id).sort((a, b) => b.weight - a.weight).slice(0, 12);
+    const outgoing = links.filter((l) => l.source === node.id).sort((a, b) => b.weight - a.weight).slice(0, 12);
+    const syms = (node.symbols || []).slice(0, 12).map((s) => `<button type="button" class="chip" data-sym="${esc(s.name)}">${esc(s.name)}<em>${s.refs || 0}</em></button>`).join('');
+    const rows = (list, dir) => list.map((l) => {
+      const otherId = dir === 'in' ? l.source : l.target;
+      const o = nodeById.get(otherId);
+      const s = (l.symbols || []).slice(0, 3).map((x) => x.name).join(', ');
+      return `<button type="button" class="link-row" data-goto="${esc(otherId)}" title="${esc(otherId)}${s ? '\n' + esc(s) : ''}"><span class="dir">${dir === 'in' ? '←' : '→'}</span><code>${esc((o && o.name) || otherId)}</code><em>${l.weight}${s ? ' · ' + esc(s.split(',')[0]) : ''}</em></button>`;
+    }).join('');
+    box.innerHTML =
+      `<div class="insp-head"><div><div class="insp-kicker">Файл · #${node.rank || '?'}</div><div class="insp-title">${esc(node.name || node.path)}</div></div><span class="badge"><i style="background:${color}"></i>${esc(node.topDir || '(root)')}</span></div>` +
+      `<div class="insp-path">${esc(node.path)}</div>` +
+      `<div class="kv">` +
+        `<span>Важность</span><b>${fmt(node.score)}</b>` +
+        `<span>Строк / размер</span><b>${fmt(node.lines)} · ${bytes(node.bytes)}</b>` +
+        `<span>Входящие / исходящие</span><b>${fmt(node.incoming)} / ${fmt(node.outgoing)}</b>` +
+        `<span>Символов</span><b>${fmt((node.symbols || []).length)}</b>` +
+      `</div>` +
+      `<button type="button" class="open-btn" id="openFileBtn">Открыть файл в редакторе</button>` +
+      `<button type="button" class="reset-link" id="resetSel">← Сбросить выбор</button>` +
+      (syms ? `<h4>Символы файла <em>поиск по клику</em></h4><div class="chips">${syms}</div>` : '') +
+      (incoming.length ? `<h4>Входящие связи <em>${incoming.length}</em></h4><div class="link-list">${rows(incoming, 'in')}</div>` : '') +
+      (outgoing.length ? `<h4>Исходящие связи <em>${outgoing.length}</em></h4><div class="link-list">${rows(outgoing, 'out')}</div>` : '') +
+      (!incoming.length && !outgoing.length ? `<div class="empty-side" style="margin-top:14px">Изолированный файл: связей с другими файлами в выборке нет.</div>` : '');
+    box.querySelector('#resetSel')?.addEventListener('click', () => selectNode(''));
+    box.querySelector('#openFileBtn')?.addEventListener('click', () => { alert('Прототип: в приложении откроет ' + node.path + ' в редакторе кода / просмотрщике.'); });
+    box.querySelectorAll('[data-goto]').forEach((el) => el.addEventListener('click', () => selectNode(el.getAttribute('data-goto'))));
+    box.querySelectorAll('[data-sym]').forEach((el) => el.addEventListener('click', () => { const inp = $('#search'); if (inp) inp.value = el.getAttribute('data-sym'); updateSearch(); }));
+  }
+
+  function renderChrome() {
+    const s = DATA.stats || {};
+    $('#workspace').textContent = (DATA.workspace || 'workspace') + ' · Orbit';
+    $('#stats').innerHTML =
+      `<span class="stat"><b>${fmt(s.files || nodes.length)}</b> файлов в индексе</span>` +
+      `<span class="stat"><b>${fmt(s.symbols || 0)}</b> символов</span>` +
+      `<span class="stat"><b>${fmt(nodes.length)}</b> на орбите</span>` +
+      `<span class="stat"><b>${fmt(links.length)}</b> связей</span>` +
+      `<span class="stat">ветка <b>${esc(s.branch || '—')}</b></span>`;
+    $('#legend').innerHTML = folders.slice(0, 12).map((f) => `<span class="lg-item"><i style="background:${f.color};color:${f.color}"></i><b>${esc(f.name)}</b> ${f.nodes.length}</span>`).join('');
+  }
+
+  function updateSearch() {
+    const inp = $('#search');
+    state.query = String(inp ? inp.value : '').trim();
+    const chip = $('#searchChip');
+    if (chip) {
+      if (state.query) {
+        const q = state.query.toLowerCase();
+        const c = nodes.filter((n) => `${n.path} ${n.name} ${(n.symbols || []).map((s) => s.name).join(' ')}`.toLowerCase().includes(q)).length;
+        chip.textContent = String(c); chip.hidden = false;
+      } else chip.hidden = true;
+    }
+    applyHighlight();
+  }
+
+  // масштаб / панорама
+  svg.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    const mx = ((ev.clientX - rect.left) / rect.width) * W;
+    const my = ((ev.clientY - rect.top) / rect.height) * H;
+    const factor = ev.deltaY < 0 ? 1.1 : 1 / 1.1;
+    const k0 = state.k, k = Math.max(0.45, Math.min(3.2, k0 * factor));
+    const wx = (mx - state.x) / k0, wy = (my - state.y) / k0;
+    state.k = k; state.x = mx - wx * k; state.y = my - wy * k;
+    applyTransform();
+  }, { passive: false });
+  svg.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    if (ev.target && ev.target.closest && ev.target.closest('.node')) return;
+    const rect = svg.getBoundingClientRect();
+    state.pan = { lastX: ev.clientX, lastY: ev.clientY, rect };
+    svg.classList.add('panning');
+    try { svg.setPointerCapture(ev.pointerId); } catch { /* */ }
+  });
+  svg.addEventListener('pointermove', (ev) => {
+    if (!state.pan) return;
+    const dx = ((ev.clientX - state.pan.lastX) / state.pan.rect.width) * W;
+    const dy = ((ev.clientY - state.pan.lastY) / state.pan.rect.height) * H;
+    state.pan.lastX = ev.clientX; state.pan.lastY = ev.clientY;
+    state.x += dx; state.y += dy; applyTransform();
+  });
+  const endPan = (ev) => {
+    if (!state.pan) return;
+    state.pan = null; svg.classList.remove('panning');
+    try { svg.releasePointerCapture(ev.pointerId); } catch { /* */ }
+  };
+  svg.addEventListener('pointerup', endPan);
+  svg.addEventListener('pointercancel', endPan);
+  svg.addEventListener('dblclick', (ev) => {
+    if (ev.target && ev.target.closest && ev.target.closest('.node')) return;
+    state.k = 1; state.x = 0; state.y = 0; applyTransform();
+  });
+  svg.addEventListener('click', (ev) => {
+    if (ev.target && ev.target.closest && ev.target.closest('.node')) return;
+    if (state.selected) selectNode('');
+  });
+
+  $('#search')?.addEventListener('input', updateSearch);
+  $('#themeBtn')?.addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = state.theme;
+    $('#themeBtn').textContent = state.theme === 'dark' ? '☾ Тёмная' : '☀ Светлая';
+  });
+
+  renderChrome();
+  render();
+  renderInspector();
+})();
+</script>
+</body>
+</html>

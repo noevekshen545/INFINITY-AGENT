@@ -1995,6 +1995,8 @@
         <div class="cm-mode-switch" role="tablist" aria-label="Режим визуализации">
           <button type="button" class="cm-mode-btn active" data-cm-mode="graph" role="tab" aria-selected="true">Граф связей</button>
           <button type="button" class="cm-mode-btn" data-cm-mode="treemap" role="tab" aria-selected="false">Treemap</button>
+          <button type="button" class="cm-mode-btn" data-cm-mode="orbit" role="tab" aria-selected="false" title="Радиальная карта зависимостей">Орбита</button>
+          <button type="button" class="cm-mode-btn" data-cm-mode="prism" role="tab" aria-selected="false" title="Архитектурные слои: папки → файлы → связи">Призма</button>
         </div>
         <button class="btn cm-tool-btn" id="cmRefresh" type="button" title="Обновить данные карты">⟳ Обновить</button>
         <button class="btn cm-tool-btn" id="cmRebuild" type="button" title="Принудительно пересобрать индекс кодовой базы">Пересобрать</button>
@@ -2016,9 +2018,14 @@
     <div class="cm-body">
       <div class="cm-stage" id="cmStage">
         <svg id="cmSvg" class="cm-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="cm-prism hidden" id="cmPrism">
+          <div class="cm-prism-track" id="cmPrismTrack">
+            <svg class="cm-prism-ribbons" id="cmPrismRibbons" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
         <div class="cm-empty hidden" id="cmEmpty"></div>
         <div class="cm-tip hidden" id="cmTip"></div>
-        <div class="cm-zoom-hint">Колесо — масштаб · перетаскивание — панорама/узлы · клик по файлу — детали</div>
+        <div class="cm-zoom-hint" id="cmHint">Колесо — масштаб · перетаскивание — панорама/узлы · клик по файлу — детали</div>
       </div>
       <aside class="cm-side" id="cmSide"></aside>
     </div>
