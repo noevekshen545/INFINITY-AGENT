@@ -8239,6 +8239,17 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 200, { ok: true, map });
     } catch (e) { return sendJson(res, 400, { ok: false, error: e.message || String(e) }); }
   }
+  if (pathname === '/api/code-index/graph' && req.method === 'GET') {
+    try {
+      const c = currentCtx();
+      const u = new URL(req.url, 'http://x');
+      const maxNodes = Math.min(Math.max(Number(u.searchParams.get('maxNodes')) || 120, 5), 800);
+      const maxLinks = Math.min(Math.max(Number(u.searchParams.get('maxLinks')) || 360, 10), 4000);
+      const rebuild = u.searchParams.get('rebuild') === '1' || u.searchParams.get('rebuild') === 'true';
+      const graph = await c.codeIndex.repoGraph({ maxNodes, maxLinks, rebuild });
+      return sendJson(res, 200, { ok: true, ...graph });
+    } catch (e) { return sendJson(res, 400, { ok: false, error: e.message || String(e) }); }
+  }
 
   sendJson(res, 404, { error: 'Не найдено: ' + pathname });
 }

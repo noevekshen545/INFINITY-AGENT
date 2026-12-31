@@ -7913,6 +7913,40 @@ async function openMemoryGraph() {
   await loadMemoryGraph();
 }
 
+/* ---------- Карта кода (визуализация codebase_map): граф связей и treemap ---------- */
+let codeMapView = null;
+
+function closeCodeMapModal() {
+  hideModal('codeMapModal');
+  const btn = $('#btnBrowserCodeMap');
+  if (btn) { btn.classList.remove('active'); btn.setAttribute('aria-pressed', 'false'); }
+}
+
+function openCodeMapModal() {
+  if (!window.CodeMapGraphView) { toast('Модуль «Карта кода» не загружен', true); return; }
+  showModal('codeMapModal');
+  const btn = $('#btnBrowserCodeMap');
+  if (btn) { btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true'); }
+  if (!codeMapView) {
+    try {
+      codeMapView = new window.CodeMapGraphView({
+        onOpenFile: (rel, node) => {
+          closeCodeMapModal();
+          const ws = browserWorkspaceRoot() || '';
+          const title = String((node && node.name) || String(rel || '').split('/').pop() || rel);
+          openBrowserPanel({ type: 'file', path: String(rel || ''), workspace: ws, title });
+        },
+        onClose: () => closeCodeMapModal(),
+      });
+    } catch (e) {
+      toast('Не удалось открыть карту кода: ' + (e.message || String(e)), true);
+      closeCodeMapModal();
+      return;
+    }
+  }
+  codeMapView.open();
+}
+
 async function openProjectMemory(el) {
   document.querySelectorAll('.memory-file').forEach((x) => x.classList.remove('active'));
   if (el) el.classList.add('active');
@@ -18655,6 +18689,7 @@ function bindEvents() {
   $('#btnBrowserNotes').addEventListener('click', openNotesInBrowser);
   $('#btnBrowserBooks')?.addEventListener('click', openBooksInBrowser);
   $('#btnBrowserCode')?.addEventListener('click', openCodeEditorPanel);
+  $('#btnBrowserCodeMap')?.addEventListener('click', openCodeMapModal);
   $('#btnCodeSave')?.addEventListener('click', () => saveActiveCodeTab());
   $('#btnCodeReload')?.addEventListener('click', reloadActiveCodeTab);
   $('#btnCodeFormat')?.addEventListener('click', formatActiveCodeTab);

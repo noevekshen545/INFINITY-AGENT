@@ -315,6 +315,7 @@
       <button class="icon-btn browser-tool-btn" id="btnBrowserNotes" type="button" title="Заметки — встроенный редактор" aria-label="Заметки"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3z"/><path d="M15 3v6h6M8 13h8M8 17h5"/></svg></button>
       <button class="icon-btn browser-tool-btn" id="btnBrowserBooks" type="button" title="Книги — встроенная читалка" aria-label="Книги"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg></button>
       <button class="icon-btn browser-tool-btn" id="btnBrowserCode" type="button" title="Редактор кода (Monaco)" aria-label="Редактор кода"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 4-3 16"/></svg></button>
+      <button class="icon-btn browser-tool-btn" id="btnBrowserCodeMap" type="button" title="Карта кода — граф файлов и связей" aria-label="Карта кода"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7.2 6h9.6M6.3 7.9l4.6 8.2M17.7 7.9l-4.6 8.2"/></svg></button>
 <button class="icon-btn browser-newtab" id="btnBrowserNewTab" title="Новая вкладка" aria-label="Новая вкладка"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
     <div class="browser-head">
@@ -1983,8 +1984,50 @@
 <div class="miniapp-widget-layer" id="miniappWidgetLayer" aria-label="Виджеты мини-приложений"></div>
 <div class="miniapp-win-layer" id="miniappWinLayer" aria-label="Окна мини-приложений"></div>
 
+<div class="modal-backdrop hidden" id="codeMapModal">
+  <div class="modal modal-codemap" id="codeMapModalBox" role="dialog" aria-modal="true" aria-label="Карта кода">
+    <div class="modal-head cm-head">
+      <div class="cm-title-wrap">
+        <h2>Карта кода</h2>
+        <span class="cm-sub" id="cmWorkspace"></span>
+      </div>
+      <div class="modal-head-actions cm-head-actions">
+        <div class="cm-mode-switch" role="tablist" aria-label="Режим визуализации">
+          <button type="button" class="cm-mode-btn active" data-cm-mode="graph" role="tab" aria-selected="true">Граф связей</button>
+          <button type="button" class="cm-mode-btn" data-cm-mode="treemap" role="tab" aria-selected="false">Treemap</button>
+        </div>
+        <button class="btn cm-tool-btn" id="cmRefresh" type="button" title="Обновить данные карты">⟳ Обновить</button>
+        <button class="btn cm-tool-btn" id="cmRebuild" type="button" title="Принудительно пересобрать индекс кодовой базы">Пересобрать</button>
+        <button class="btn cm-tool-btn" id="cmExportSvg" type="button" title="Скачать текущую визуализацию в SVG">SVG</button>
+        <button class="btn cm-tool-btn" id="cmExportHtml" type="button" title="Скачать автономный HTML-отчёт">HTML</button>
+        <button class="icon-btn modal-close" id="cmClose" data-close="codeMapModal" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+    </div>
+    <div class="cm-toolbar">
+      <label class="cm-search">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="cmSearch" type="search" placeholder="Поиск файла или символа…" autocomplete="off" spellcheck="false">
+      </label>
+      <span class="cm-search-info" id="cmSearchInfo"></span>
+      <label class="cm-check"><input type="checkbox" id="cmHideTests" checked> Скрыть тесты и документацию</label>
+      <label class="cm-check"><input type="checkbox" id="cmOnlyConnected"> Только связанные</label>
+      <span class="cm-stats" id="cmStats"></span>
+    </div>
+    <div class="cm-body">
+      <div class="cm-stage" id="cmStage">
+        <svg id="cmSvg" class="cm-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="cm-empty hidden" id="cmEmpty"></div>
+        <div class="cm-tip hidden" id="cmTip"></div>
+        <div class="cm-zoom-hint">Колесо — масштаб · перетаскивание — панорама/узлы · клик по файлу — детали</div>
+      </div>
+      <aside class="cm-side" id="cmSide"></aside>
+    </div>
+  </div>
+</div>
+
 <script src="vendor/winbox.bundle.min.js"></script>
 <script src="memory-graph.js"></script>
+<script src="code-map-graph.js"></script>
 <script src="voice-core.js"></script>
 <script src="app.js"></script>
 </body>

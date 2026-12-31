@@ -21,6 +21,8 @@ const MAX_TREE_DEPTH = 40;
 const SKIP_DIRS = new Set([
   '.git', 'node_modules', 'dist', 'build', 'data', 'out', 'release',
   '__pycache__', 'vendor', 'target', '.next', '.cache', '.venv', 'venv', 'coverage',
+  // локальные/служебные каталоги, не относящиеся к исходникам проекта
+  'hermesbackend', 'runtime', 'screenshots', 'downloads', 'visualizations', 'ref', 'refs', 'solidcraft', 'os',
 ]);
 const KIND_SHORT = {
   function: 'fn', class: 'class', method: 'method', interface: 'interface', type: 'type',
@@ -636,6 +638,28 @@ function formatTopSymbols(symbols, max = 4) {
 
 const REPO_SCAN_MAX_CHARS = 12 * 1024 * 1024;
 const REPO_NAME_RE = /[A-Za-z_$][A-Za-z0-9_$]{1,80}/g;
+// Слишком общие имена методов/полей не должны забивать ключевые символы и рёбра графа.
+const GENERIC_SYMBOL_NAMES = new Set([
+  'get', 'set', 'has', 'add', 'remove', 'delete', 'clear', 'push', 'pop', 'shift', 'unshift',
+  'slice', 'splice', 'concat', 'join', 'split', 'trim', 'replace', 'match', 'search', 'includes', 'indexof',
+  'map', 'filter', 'reduce', 'foreach', 'some', 'every', 'find', 'findindex', 'sort', 'reverse',
+  'open', 'close', 'read', 'write', 'load', 'save', 'run', 'start', 'stop', 'init', 'update', 'render',
+  'format', 'parse', 'stringify', 'print', 'log', 'warn', 'error', 'info', 'debug', 'trace',
+  'create', 'list', 'reset', 'apply', 'call', 'bind', 'send', 'emit', 'on', 'off', 'once', 'then', 'catch', 'finally',
+  'resolve', 'reject', 'next', 'test', 'expect', 'exec', 'keys', 'values', 'entries', 'assign', 'clone', 'copy',
+  'merge', 'wait', 'sleep', 'random', 'round', 'floor', 'ceil', 'min', 'max', 'abs', 'pow', 'sqrt', 'now',
+  'default', 'constructor', 'tostring', 'valueof', 'length', 'name', 'value', 'type', 'data', 'result', 'item',
+  'items', 'options', 'config', 'state', 'props', 'context', 'event', 'events', 'message', 'messages', 'text',
+  'path', 'file', 'files', 'index', 'count', 'size', 'id', 'key', 'status', 'ok', 'done', 'current', 'all', 'new',
+  'listener', 'handler', 'callback', 'fn', 'cb', 'args', 'params', 'opts', 'err', 'res', 'req', 'ctx', 'val', 'arr',
+  'obj', 'str', 'num', 'buf', 'node', 'nodes', 'edge', 'edges', 'link', 'links', 'label', 'title', 'description',
+  'position', 'translate', 'rgba', 'box', 'card', 'hover', 'settings', 'mode', 'meta', 'className', 'style', 'class',
+  'width', 'height', 'left', 'right', 'top', 'bottom', 'color', 'background', 'display', 'content', 'children', 'parent',
+]);
+function isGenericSymbolName(name) {
+  const s = String(name || '').toLowerCase();
+  return !s || s.length < 3 || GENERIC_SYMBOL_NAMES.has(s);
+}
 const REPO_KIND_WEIGHT = {
   function: 1.6, class: 1.9, method: 1.15, interface: 1.35, type: 1.25, enum: 1.1,
   const: 0.85, let: 0.8, var: 0.75,
@@ -658,6 +682,7 @@ function rankRepoMap(records) {
   }
   const refs = new Map();
   const externalRefs = new Map();
+  const edgesMap = new Map(); // "source\x00target" → { source, target, weight, symbols: Map(name→count) }
   let scanned = 0;
   for (const rec of records) {
     if (scanned >= REPO_SCAN_MAX_CHARS) break;
@@ -669,9 +694,22 @@ function rankRepoMap(records) {
     while ((m = REPO_NAME_RE.exec(part))) {
       const name = m[0];
       const arr = defs.get(name);
-      if (!arr) continue;
+      if (!arr || isGenericSymbolName(name)) continue;
       refs.set(name, (refs.get(name) || 0) + 1);
-      if (!arr.some((d) => d.path === rec.path)) externalRefs.set(name, (externalRefs.get(name) || 0) + 1);
+      if (!arr.some((d) => d.path === rec.path)) {
+        externalRefs.set(name, (externalRefs.get(name) || 0) + 1);
+        for (const d of arr) {
+          if (!d.path || d.path === rec.path) continue;
+          const key = rec.path + '\x00' + d.path;
+          let edge = edgesMap.get(key);
+          if (!edge) {
+            edge = { source: rec.path, target: d.path, weight: 0, symbols: new Map() };
+            edgesMap.set(key, edge);
+          }
+          edge.weight += 1;
+          edge.symbols.set(name, (edge.symbols.get(name) || 0) + 1);
+        }
+      }
     }
   }
   const scored = records.map((rec) => {
@@ -693,6 +731,8 @@ function rankRepoMap(records) {
     if (depth === 1) score += 1.2;
     else if (depth === 2) score += 0.5;
     if (/^(index|main|app|server|cli|agent|core|api)\.(js|ts|py|go|rs|java|rb|php|c|cpp)$/.test(base)) score += 1.5;
+    if (/^Linux\//i.test(String(rec.path || ''))) score *= 0.6;
+    if (/(^|\/)(vendor|static|monaco|excalidraw|luckysheet|plotly|winbox)\//i.test(String(rec.path || '')) || /\.min\.(js|css)$/i.test(String(rec.path || ''))) score *= 0.25;
     if (/(^|\/)(tests?|__tests__|specs?)\//i.test(rec.path) || /\.(test|spec)\.[^.]+$/i.test(rec.path)) score *= 0.45;
     if (/\.(md|markdown|txt|rst)$/i.test(rec.path)) score *= 0.55;
     return { rec, score, rankedSym };
@@ -700,15 +740,26 @@ function rankRepoMap(records) {
   scored.sort((a, b) => (b.score - a.score) || String(a.rec.path).localeCompare(String(b.rec.path)));
   const keySymbols = [];
   for (const [name, arr] of defs) {
+    if (isGenericSymbolName(name)) continue;
     const ex = externalRefs.get(name) || 0;
     const total = refs.get(name) || 0;
     if (total < 2 && ex < 1) continue;
     const d = arr[0];
+    if (d.kind === 'method') continue;
     const kw = REPO_KIND_WEIGHT[d.kind] || 1;
     keySymbols.push({ name, path: d.path, line: d.line, kind: d.kind, ext: ex, score: ex * 3 + total + kw * 2 });
   }
   keySymbols.sort((a, b) => (b.score - a.score) || (b.ext - a.ext) || a.name.localeCompare(b.name));
-  return { scored, keySymbols };
+  const edges = Array.from(edgesMap.values()).map((e) => ({
+    source: e.source,
+    target: e.target,
+    weight: e.weight,
+    symbols: Array.from(e.symbols.entries())
+      .sort((a, b) => (b[1] - a[1]) || String(a[0]).localeCompare(String(b[0])))
+      .slice(0, 8)
+      .map(([name, count]) => ({ name, count })),
+  })).sort((a, b) => (b.weight - a.weight) || String(a.source).localeCompare(String(b.source)) || String(a.target).localeCompare(String(b.target)));
+  return { scored, keySymbols, edges };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1125,6 +1176,90 @@ class CodeIndex {
       out = out.slice(0, Math.max(0, limit - 1)).replace(/\s+$/, '') + '…';
     }
     return out;
+  }
+
+  /** Структурированные данные для визуализации карты кода (узлы-файлы, рёбра ссылок, ключевые символы). */
+  async repoGraph({ maxNodes = 120, maxLinks = 360, rebuild = false } = {}) {
+    const workspace = this.workspace();
+    const nodeLimit = clampInt(maxNodes, 5, 800, 120);
+    const linkLimit = clampInt(maxLinks, 10, 4000, 360);
+    if (rebuild) await this.build({ force: true });
+    else await this.ensureFresh();
+    const index = await this._load();
+    if (!index) {
+      return {
+        workspace, builtAt: null,
+        stats: { workspace, files: 0, symbols: 0, nodes: 0, links: 0, totalLinks: 0, commits: 0, branch: '', isRepo: false, truncated: false, maxNodes: nodeLimit, generatedAt: Date.now() },
+        nodes: [], links: [], keySymbols: [],
+      };
+    }
+    const records = Array.isArray(index.files) ? index.files : [];
+    const ranking = rankRepoMap(records);
+    const totalSymbols = countSymbols(records);
+    const picked = ranking.scored.slice(0, nodeLimit);
+    const nodes = picked.map((item, idx) => {
+      const rec = item.rec || {};
+      const rawPath = String(rec.path || '');
+      const segs = rawPath.split('/');
+      return {
+        id: rawPath,
+        path: rawPath,
+        name: path.basename(rawPath),
+        dir: path.dirname(rawPath).replace(/\\/g, '/').replace(/^\.$/, ''),
+        topDir: segs.length > 1 ? segs[0] : '(root)',
+        ext: rec.ext || path.extname(rawPath),
+        lines: Number(rec.lines) || 0,
+        bytes: Number(rec.bytes) || 0,
+        score: roundScore(item.score),
+        rank: idx + 1,
+        incoming: 0,
+        outgoing: 0,
+        symbols: (item.rankedSym || [])
+          .filter((s) => !isGenericSymbolName(s.name))
+          .slice(0, 12)
+          .map((s) => ({
+            name: s.name, kind: s.kind || 'symbol', line: Number(s.line) || 0,
+            refs: Number(s._refs) || 0, external: Number(s._ext) || 0,
+          })),
+      };
+    });
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const allShownLinks = [];
+    for (const edge of ranking.edges || []) {
+      if (!byId.has(edge.source) || !byId.has(edge.target)) continue;
+      allShownLinks.push(edge);
+    }
+    const links = allShownLinks.slice(0, linkLimit);
+    for (const l of links) {
+      const s = byId.get(l.source);
+      const t = byId.get(l.target);
+      if (s) s.outgoing += 1;
+      if (t) t.incoming += 1;
+    }
+    const keySymbols = (ranking.keySymbols || []).slice(0, 24).map((s) => ({
+      name: s.name, path: s.path, line: s.line, kind: s.kind, ext: s.ext, refs: s.score,
+    }));
+    return {
+      workspace: index.workspace || workspace,
+      builtAt: index.builtAt || null,
+      stats: {
+        workspace: index.workspace || workspace,
+        files: records.length,
+        symbols: totalSymbols,
+        nodes: nodes.length,
+        links: links.length,
+        totalLinks: allShownLinks.length,
+        commits: Array.isArray(index.commits) ? index.commits.length : 0,
+        branch: index.branch || '',
+        isRepo: !!index.isRepo,
+        truncated: !!index.truncated,
+        maxNodes: nodeLimit,
+        generatedAt: Date.now(),
+      },
+      nodes,
+      links,
+      keySymbols,
+    };
   }
 }
 

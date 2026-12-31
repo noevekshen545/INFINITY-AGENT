@@ -9277,6 +9277,22 @@ test('индекс кодовой базы: сборка, поиск симво�
   assert.ok(map.indexOf('src/math.js') < map.indexOf('aaa_isolated.js'), 'связный файл должен идти выше изолированного');
   const ranked = require('../src/code-index').rankRepoMap;
   assert.equal(typeof ranked, 'function');
+  // Структурированный граф для визуализации «Карта кода»
+  const graph = await ci.repoGraph({ maxNodes: 50, maxLinks: 100 });
+  assert.equal(graph.ok, undefined);
+  assert.ok(Array.isArray(graph.nodes) && graph.nodes.length >= 2);
+  assert.ok(graph.nodes.some((n) => n.path === 'src/math.js' && n.symbols.some((s) => s.name === 'calculateSum')));
+  const edge = graph.links.find((l) => l.source === 'src/use.js' && l.target === 'src/math.js');
+  assert.ok(edge && edge.weight >= 1, 'ребро use.js → math.js по ссылкам на calculateSum');
+  assert.ok(edge.symbols.some((s) => s.name === 'calculateSum'));
+  const mathNode = graph.nodes.find((n) => n.path === 'src/math.js');
+  assert.ok(mathNode.incoming >= 1, 'у math.js есть входящая связь');
+  assert.ok(graph.keySymbols.some((k) => k.name === 'calculateSum'));
+  assert.ok(graph.stats.files >= 2 && graph.stats.symbols >= 2);
+  // Фильтрация по лимиту узлов/рёбер
+  const smallGraph = await ci.repoGraph({ maxNodes: 5, maxLinks: 10 });
+  assert.ok(smallGraph.nodes.length <= 5);
+  assert.ok(smallGraph.links.length <= 10);
 });
 
 test('автообновление: проверка манифеста, загрузка с SHA-256 и отклонение подмены', async (t) => {
@@ -9325,7 +9341,7 @@ test('UI и API новых возможностей: настройки, пан�
   assert.ok(app.includes('function renderFallbackModelsUi'));
   assert.ok(app.includes('function loadAdvancedPanel'));
   assert.ok(app.includes('btnMemoryConsolidate'));
-  for (const route of ['/api/security/status', '/api/budget', '/api/memory/enhanced', '/api/memory/consolidate', '/api/roles', '/api/checkpoints', '/api/hooks', '/api/triggers', '/api/traces', '/api/evals', '/api/code-index/search']) {
+  for (const route of ['/api/security/status', '/api/budget', '/api/memory/enhanced', '/api/memory/consolidate', '/api/roles', '/api/checkpoints', '/api/hooks', '/api/triggers', '/api/traces', '/api/evals', '/api/code-index/search', '/api/code-index/graph']) {
     assert.ok(srv.includes(route), 'нет API-маршрута ' + route);
   }
   assert.ok(srv.includes('memoryExperimental: s.memoryExperimental === true'));
@@ -9334,6 +9350,12 @@ test('UI и API новых возможностей: настройки, пан�
   const builderCfgPath = [path.join(ROOT, 'electron-builder.config.js'), path.join(ROOT, '..', 'electron-builder.config.js')].find((p) => fs.existsSync(p)) || '';
   assert.ok(builderCfgPath && fs.readFileSync(builderCfgPath, 'utf8').includes('FERST_WIN_CERT_FILE'));
   assert.ok(fs.readFileSync(path.join(ROOT, 'electron', 'main.js'), 'utf8').includes('ferst:updaterCheck'));
+  // Визуализация «Карта кода»: кнопка в браузере, модалка, скрипт и API
+  assert.ok(html.includes('id="btnBrowserCodeMap"') && html.includes('id="codeMapModal"') && html.includes('code-map-graph.js'), 'HTML карты кода');
+  assert.ok(app.includes('function openCodeMapModal(') && app.includes("$('#btnBrowserCodeMap')?.addEventListener('click', openCodeMapModal)"), 'кнопка карты кода в браузере');
+  const cmJs = fs.readFileSync(path.join(ROOT, 'public', 'code-map-graph.js'), 'utf8');
+  assert.ok(cmJs.includes('class CodeMapGraphView') && cmJs.includes('_renderTreemap') && cmJs.includes('exportSvgFile'), 'модуль визуализации карты кода');
+  assert.ok(srv.includes('/api/code-index/graph') && fs.readFileSync(path.join(ROOT, 'src', 'code-index.js'), 'utf8').includes('async repoGraph('), 'API графа кода');
 });
 
 test('miniapps SDK: инъекция токена/SDK в HTML, HMAC-привязка к slug и профилю, window.ferst.ask/agent API', async () => {

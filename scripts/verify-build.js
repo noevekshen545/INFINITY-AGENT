@@ -123,7 +123,7 @@ function httpJson(port, urlPath, token) {
     'src/secret-store.js', 'src/memory-enhancements.js', 'src/model-router.js', 'src/subagent-roles.js', 'src/worktrees.js', 'src/checkpoints.js', 'src/shell-sandbox.js',
     'src/code-index.js', 'src/builtin/codeindex.js', 'src/rpc-bridge.js', 'src/builtin/rpc-script.js', 'src/hooks.js', 'src/triggers.js', 'src/traces.js', 'src/eval-runner.js', 'src/miniapp-sdk.js', 'electron/updater.js',
     'electron/icon.ico', 'electron/icon.png',
-    'public/app.js', 'public/index.html', 'public/voice-core.js', 'public/welcome.html', 'public/welcome.js', 'public/welcome.css',
+    'public/app.js', 'public/index.html', 'public/voice-core.js', 'public/welcome.html', 'public/welcome.js', 'public/welcome.css', 'public/code-map-graph.js',
     'scripts/mcp-server.js', 'scripts/acp-server.js', 'scripts/rl-run.js',
     'tools/sandbox/modal_exec.py',
     'tools/rpc/ferst_rpc.py',
@@ -187,6 +187,10 @@ function httpJson(port, urlPath, token) {
       read('src/tools.js').includes('autoVerifyEdit') && read('src/tools.js').includes('Автопроверка после правки') &&
       agent.includes('{ split: true }') && agent.includes('Служебный контекст INFINITY-AGENT') &&
       read('src/code-index.js').includes('rankRepoMap') && read('src/code-index.js').includes('Ключевые символы (по связности)') &&
+      srv.includes('/api/code-index/graph') && read('src/code-index.js').includes('async repoGraph(') &&
+      read('public/code-map-graph.js').includes('class CodeMapGraphView') && read('public/code-map-graph.js').includes('_renderTreemap') &&
+      html.includes('btnBrowserCodeMap') && html.includes('codeMapModal') && app.includes('function openCodeMapModal(') &&
+      read('public/index.html').includes('code-map-graph.js') &&
       html.includes('btnCodeDiagnostics') && html.includes('setLspServers') && html.includes('setPriceCached') &&
       agent.includes('compressWorkingMessages') && agent.includes('expandCompressed') && tok.includes('cachedInputPer1M'));
   };
